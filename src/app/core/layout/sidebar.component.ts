@@ -32,8 +32,8 @@ interface NavItem {
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
-        <p class="text-[15px] font-bold font-display tracking-tight leading-none" style="color: var(--color-text);">
-          Gopher<span style="color: var(--color-accent);">Gains</span>
+        <p class="text-[15px] font-bold font-display tracking-tightest leading-none" style="color: #F8FAFC;">
+          Gopher<span style="color: #3DB8FF;">Gains</span>
         </p>
         <p class="text-[11px] font-mono mt-1" style="color: var(--color-sidebar-muted);">Fitness Platform</p>
       </div>
@@ -80,12 +80,6 @@ interface NavItem {
         </button>
       </div>
     </aside>
-
-    <style>
-      .nav-active { background-color: rgba(61,184,255,0.1); color: var(--color-accent); }
-      .nav-inactive { color: var(--color-sidebar-muted); }
-      .nav-inactive:hover { color: var(--color-text); background-color: var(--color-sidebar-hover); }
-    </style>
   `,
 })
 export class SidebarComponent {

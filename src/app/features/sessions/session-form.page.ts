@@ -10,31 +10,31 @@ import type { User } from '../../models/user.model';
 import type { Routine } from '../../models/routine.model';
 import { catchError, of } from 'rxjs';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
+import { MascotComponent } from '../../shared/components/mascot.component';
 import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-session-form',
   standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, RoutineSelectionModalComponent, SafeHtmlPipe],
+  imports: [RouterLink, FormsModule, ErrorMessageComponent, RoutineSelectionModalComponent, SafeHtmlPipe, MascotComponent],
   template: `
     @if (showRoutineModal()) {
       <app-routine-selection-modal [userId]="userId" (routineSelected)="onRoutineSelected($event)" />
     }
 
-    <div class="p-5 lg:p-8 max-w-2xl mx-auto space-y-6">
-      <div class="flex items-center gap-3">
-        <a routerLink="/sessions" class="btn-ghost gap-1.5 text-sm px-2">
-          <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
-          Back
-        </a>
-        <span style="color: var(--color-border);">/</span>
-        <h2 class="text-lg font-bold font-display" style="color: var(--color-text);">New Session</h2>
-      </div>
+    <div class="p-5 lg:p-8 max-w-2xl mx-auto space-y-5 animate-fade-in">
+      <a routerLink="/sessions" class="inline-flex items-center gap-1.5 text-[13px] font-medium w-fit transition-colors hover:text-[var(--color-text)]" style="color: var(--color-muted);">
+        <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
+        Back to sessions
+      </a>
 
-      <div class="card">
-        <div class="px-6 pt-5 pb-4" style="border-bottom: 1px solid var(--color-border);">
-          <p class="text-sm font-semibold font-display" style="color: var(--color-text);">Start Workout Session</p>
-          <p class="text-xs font-mono" style="color: var(--color-muted);">Configure and begin your training</p>
+      <div class="panel">
+        <div class="flex items-center gap-4 px-6 py-5" style="border-bottom: 1px solid var(--color-border);">
+          <app-mascot variant="clipboard" size="sm" alt="" />
+          <div>
+            <p class="eyebrow-muted mb-1">New session</p>
+            <h1 class="text-lg font-bold font-display tracking-tightest leading-none">Set up your workout</h1>
+          </div>
         </div>
 
         <form (ngSubmit)="onSubmit()" class="p-6 space-y-5">

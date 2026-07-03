@@ -7,27 +7,27 @@ import { ToastService } from '../../shared/services/toast.service';
 import type { CreateExerciseDto, UpdateExerciseDto } from '../../models/exercise.model';
 import type { MuscleGroup } from '../../models/api-response.model';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
+import { MascotComponent } from '../../shared/components/mascot.component';
 import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-exercise-form',
   standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, SafeHtmlPipe],
+  imports: [RouterLink, FormsModule, ErrorMessageComponent, SafeHtmlPipe, MascotComponent],
   template: `
-    <div class="p-5 lg:p-8 max-w-2xl mx-auto space-y-6">
-      <div class="flex items-center gap-3">
-        <a routerLink="/exercises" class="btn-ghost gap-1.5 text-sm px-2">
-          <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
-          Back
-        </a>
-        <span style="color: var(--color-border);">/</span>
-        <h2 class="text-lg font-bold font-display" style="color: var(--color-text);">{{ isEdit() ? 'Edit Exercise' : 'New Exercise' }}</h2>
-      </div>
+    <div class="p-5 lg:p-8 max-w-2xl mx-auto space-y-5 animate-fade-in">
+      <a routerLink="/exercises" class="inline-flex items-center gap-1.5 text-[13px] font-medium w-fit transition-colors hover:text-[var(--color-text)]" style="color: var(--color-muted);">
+        <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
+        Back to exercises
+      </a>
 
-      <div class="card">
-        <div class="px-6 pt-5 pb-4" style="border-bottom: 1px solid var(--color-border);">
-          <p class="text-sm font-semibold font-display" style="color: var(--color-text);">Exercise Details</p>
-          <p class="text-xs font-mono" style="color: var(--color-muted);">Fill in the exercise information</p>
+      <div class="panel">
+        <div class="flex items-center gap-4 px-6 py-5" style="border-bottom: 1px solid var(--color-border);">
+          <app-mascot variant="clipboard" size="sm" alt="" />
+          <div>
+            <p class="eyebrow-muted mb-1">{{ isEdit() ? 'Edit exercise' : 'New exercise' }}</p>
+            <h1 class="text-lg font-bold font-display tracking-tightest leading-none">{{ isEdit() ? 'Update the details' : 'Add to your library' }}</h1>
+          </div>
         </div>
 
         <form (ngSubmit)="onSubmit()" class="p-6 space-y-5">

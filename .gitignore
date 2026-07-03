@@ -46,4 +46,18 @@ Thumbs.db
 # Generated
 src/environments/
 .env
+
+# AI assistants & agent tooling
 .impeccable/
+.agents/
+agent/
+.claude/
+.cursor/
+.continue/
+.aider*
+.codeium/
+.windsurf/
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.github/copilot-instructions.md
