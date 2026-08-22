@@ -4,22 +4,23 @@ import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidebarComponent } from './sidebar.component';
 import { TopBarComponent } from './top-bar.component';
+import { MobileNavComponent } from './mobile-nav.component';
 import { ToastComponent } from '../../shared/components/toast.component';
-import { ThemeService } from '../services/theme.service';
 
 @Component({
   selector: 'app-default-layout',
   standalone: true,
-  imports: [RouterOutlet, SidebarComponent, TopBarComponent, ToastComponent],
+  imports: [RouterOutlet, SidebarComponent, TopBarComponent, MobileNavComponent, ToastComponent],
   template: `
-    <div class="min-h-dvh flex" style="background-color: var(--color-base);">
+    <div class="app-shell">
       <app-sidebar />
-      <div class="lg:ml-sidebar flex-1 min-h-dvh flex flex-col min-w-0">
+      <div class="main-area min-h-dvh flex flex-col">
         <app-top-bar [title]="pageTitle()" />
-        <main class="flex-1 overflow-auto">
+        <main class="flex-1">
           <router-outlet />
         </main>
       </div>
+      <app-mobile-nav />
       <app-toast />
     </div>
   `,
@@ -28,7 +29,6 @@ export class DefaultLayoutComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly _theme = inject(ThemeService);
   readonly pageTitle = signal('');
 
   constructor() {

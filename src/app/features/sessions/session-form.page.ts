@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
+import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
 import { RoutineSelectionModalComponent } from './routine-selection-modal.component';
 import { SessionService } from '../../services/session.service';
 import { ToastService } from '../../shared/services/toast.service';
@@ -10,73 +11,67 @@ import type { User } from '../../models/user.model';
 import type { Routine } from '../../models/routine.model';
 import { catchError, of } from 'rxjs';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { MascotComponent } from '../../shared/components/mascot.component';
 import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-session-form',
   standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, RoutineSelectionModalComponent, SafeHtmlPipe, MascotComponent],
+  imports: [RouterLink, FormsModule, ErrorMessageComponent, SectionHeadingComponent, RoutineSelectionModalComponent, SafeHtmlPipe],
   template: `
     @if (showRoutineModal()) {
       <app-routine-selection-modal [userId]="userId" (routineSelected)="onRoutineSelected($event)" />
     }
 
-    <div class="p-5 lg:p-8 max-w-2xl mx-auto space-y-5 animate-fade-in">
-      <a routerLink="/sessions" class="inline-flex items-center gap-1.5 text-[13px] font-medium w-fit transition-colors hover:text-[var(--color-text)]" style="color: var(--color-muted);">
-        <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
+    <div class="page animate-fade-in" style="max-width: 620px;">
+      <a routerLink="/sessions" class="back-link mb-4">
+        <span [innerHTML]="icons.arrowLeft | safeHtml" aria-hidden="true"></span>
         Back to sessions
       </a>
 
-      <div class="panel">
-        <div class="flex items-center gap-4 px-6 py-5" style="border-bottom: 1px solid var(--color-border);">
-          <app-mascot variant="clipboard" size="sm" alt="" />
-          <div>
-            <p class="eyebrow-muted mb-1">New session</p>
-            <h1 class="text-lg font-bold font-display tracking-tightest leading-none">Set up your workout</h1>
-          </div>
-        </div>
+      <app-section-heading eyebrow="NEW SESSION" title="Set up your workout" />
 
-        <form (ngSubmit)="onSubmit()" class="p-6 space-y-5">
+      <div class="panel form-panel">
+        <form (ngSubmit)="onSubmit()">
           <app-error-message [message]="error()" />
 
           @if (selectedRoutine()) {
-            <div class="flex items-center gap-3 p-4 rounded-lg" style="background-color: var(--color-accent-dim); border: 1px solid rgba(61,184,255,0.2);">
-              <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background-color: var(--color-accent); color: white;">
-                <div class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.routines | safeHtml"></div>
-              </div>
+            <div class="flex items-center gap-3 p-4 rounded-none mb-4" style="background-color: var(--color-accent-dim); border: 1px solid var(--color-border);">
+              <span class="check-button" aria-hidden="true">
+                <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.routines | safeHtml"></span>
+              </span>
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-mono" style="color: var(--color-muted);">Selected Routine</p>
-                <p class="text-sm font-semibold font-display truncate" style="color: var(--color-accent);">{{ selectedRoutine()!.name }}</p>
+                <p class="eyebrow-muted">Selected routine</p>
+                <p class="text-sm font-medium truncate" style="color: var(--color-accent);">{{ selectedRoutine()!.name }}</p>
               </div>
               <button type="button" (click)="showRoutineModal.set(true)" class="btn-ghost text-xs px-2.5 py-1.5">Change</button>
             </div>
           } @else {
-            <div class="flex items-center gap-3 p-4 rounded-lg cursor-pointer transition-all" style="border: 1px dashed var(--color-border);" (click)="showRoutineModal.set(true)">
-              <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background-color: var(--color-card-hover); color: var(--color-muted);">
-                <div class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.routines | safeHtml"></div>
-              </div>
+            <div class="flex items-center gap-3 p-4 rounded-none cursor-pointer mb-4 transition-colors hover:bg-[var(--color-card-hover)]"
+              style="border: 1px dashed var(--color-border);" (click)="showRoutineModal.set(true)">
+              <span class="check-button" aria-hidden="true">
+                <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.routines | safeHtml"></span>
+              </span>
               <div>
                 <p class="text-sm font-medium" style="color: var(--color-muted);">No routine selected</p>
-                <p class="text-xs font-mono" style="color: var(--color-muted); opacity: 0.6;">Click to select a routine</p>
+                <p class="text-[11px] font-mono" style="color: var(--color-faint);">Click to select a routine</p>
               </div>
             </div>
           }
 
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">User</label>
-            <select [(ngModel)]="userId" name="userId" required class="input">
+          <div class="form-row">
+            <label class="field-label" for="userId">User</label>
+            <select id="userId" [(ngModel)]="userId" name="userId" required class="input">
               <option value="0" disabled>Select a user</option>
               @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }} ({{ u.email }})</option> }
             </select>
           </div>
 
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Observations <span class="normal-case font-normal" style="color: var(--color-muted);">(optional)</span></label>
-            <textarea [(ngModel)]="observations" name="observations" rows="3" placeholder="Any notes about this session..." class="input resize-none"></textarea>
+          <div class="form-row">
+            <label class="field-label" for="observations">Observations <span class="normal-case font-normal" style="color: var(--color-faint);">(optional)</span></label>
+            <textarea id="observations" [(ngModel)]="observations" name="observations" rows="3" placeholder="Any notes about this session..." class="input resize-none"></textarea>
           </div>
 
-          <div class="flex items-center gap-3 pt-2" style="border-top: 1px solid var(--color-border);">
+          <div class="form-actions">
             <button type="submit" [disabled]="submitting()" class="btn-primary">
               @if (submitting()) { <span class="w-4 h-4 rounded-full animate-spin border-2 border-white/30 border-t-white"></span> }
               {{ submitting() ? 'Starting...' : 'Start Session' }}
@@ -93,11 +88,12 @@ export class SessionFormPage implements OnInit {
   private readonly sessionService = inject(SessionService);
   private readonly userService = inject(UserService);
   private readonly toast = inject(ToastService);
+
   protected readonly icons = ICONS;
   protected readonly users = signal<User[]>([]);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly showRoutineModal = signal(true);
+  protected readonly showRoutineModal = signal(false);
   protected readonly selectedRoutine = signal<Routine | null>(null);
   protected userId = 0;
   protected observations = '';

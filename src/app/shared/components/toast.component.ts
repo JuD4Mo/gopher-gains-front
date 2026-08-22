@@ -7,16 +7,17 @@ import { ToastService } from '../services/toast.service';
   template: `
     @if (toastService.message(); as m) {
       <div
-        class="fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-medium shadow-modal animate-slide-up max-w-sm"
-        [style.background-color]="m.type === 'success' ? '#1a3a26' : '#3a1a1c'"
-        [style.border]="m.type === 'success' ? '1px solid rgba(86,211,100,0.35)' : '1px solid rgba(207,34,46,0.35)'"
-        [style.color]="m.type === 'success' ? '#56D364' : '#FF7B7B'"
+        class="fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3.5 rounded-none text-sm font-medium animate-slide-up max-w-sm border"
+        style="box-shadow: 0 12px 40px -14px rgba(34,40,43,0.28);"
+        [style.background-color]="'var(--color-card)'"
+        [style.border-color]="m.type === 'success' ? 'color-mix(in srgb, var(--color-success) 40%, transparent)' : 'color-mix(in srgb, var(--color-danger) 40%, transparent)'"
         role="alert"
         aria-live="polite"
       >
         <span
-          class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-          [style.background-color]="m.type === 'success' ? 'rgba(86,211,100,0.15)' : 'rgba(207,34,46,0.15)'"
+          class="w-8 h-8 rounded-none flex items-center justify-center flex-shrink-0"
+          [style.background-color]="m.type === 'success' ? 'var(--color-success-dim)' : 'var(--color-danger-dim)'"
+          [style.color]="m.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)'"
         >
           @if (m.type === 'success') {
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -28,7 +29,7 @@ import { ToastService } from '../services/toast.service';
             </svg>
           }
         </span>
-        <span style="color: var(--color-text);">{{ m.text }}</span>
+        <span class="font-mono text-[12px] uppercase tracking-wide" style="color: var(--color-text);">{{ m.text }}</span>
       </div>
     }
   `,

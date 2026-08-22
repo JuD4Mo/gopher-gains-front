@@ -1,11 +1,10 @@
 import { Component, inject, signal, viewChild, OnInit } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { CardComponent } from '../../shared/components/card.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
-import { MascotComponent } from '../../shared/components/mascot.component';
+import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
 import { RoutineService } from '../../services/routine.service';
 import { RoutineExerciseService } from '../../services/routine-exercise.service';
 import { ExerciseService } from '../../services/exercise.service';
@@ -20,98 +19,99 @@ import { ICONS } from '../../shared/icons';
 @Component({
   selector: 'app-routine-detail',
   standalone: true,
-  imports: [RouterLink, FormsModule, CardComponent, LoadingSpinnerComponent, ErrorMessageComponent, ConfirmDialogComponent, MascotComponent, SafeHtmlPipe],
+  imports: [RouterLink, FormsModule, LoadingSpinnerComponent, ErrorMessageComponent, ConfirmDialogComponent, SectionHeadingComponent, SafeHtmlPipe],
   template: `
-    <div class="p-5 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
-      <div class="flex items-center gap-3">
-        <a routerLink="/routines" class="btn-ghost px-0 text-sm gap-1.5">
-          <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
-          Back
-        </a>
-        <h2 class="text-xl font-bold font-display" style="color: var(--color-text);">{{ routine()?.name ?? 'Routine' }}</h2>
-      </div>
+    <div class="page animate-fade-in">
+      <a routerLink="/routines" class="back-link mb-4">
+        <span [innerHTML]="icons.arrowLeft | safeHtml" aria-hidden="true"></span>
+        Back to routines
+      </a>
 
-      @if (loading()) { <app-loading-spinner size="lg" /> }
+      @if (loading()) { <app-loading-spinner /> }
       @else if (!routine()) { <app-error-message message="Routine not found" /> }
       @else {
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <app-card>
-            <div class="p-5 space-y-4">
-              <h3 class="text-base font-semibold font-display" style="color: var(--color-text);">Details</h3>
+        <app-section-heading
+          [eyebrow]="routine()!.type + ' PROGRAM · ' + routine()!.frequency + 'X / WEEK'"
+          [title]="routine()!.name"
+          action="Edit routine"
+          (actionClick)="go(['/routines', routine()!.id, 'edit'])"
+        />
+
+        <div class="content-grid">
+          <div class="panel">
+            <div class="panel-head">
               <div>
-                <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--color-muted);">Description</span>
-                <p class="text-sm mt-1" style="color: var(--color-text);">{{ routine()?.description }}</p>
+                <p class="eyebrow">DETAILS</p>
+                <h2>About this program</h2>
               </div>
-              <div class="flex gap-4">
-                <div>
-                  <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--color-muted);">Frequency</span>
-                  <p class="text-sm mt-1 font-medium" style="color: var(--color-text);">{{ routine()?.frequency }}x / week</p>
-                </div>
-                <div>
-                  <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--color-muted);">Type</span>
-                  <p class="text-sm mt-1 capitalize font-medium" style="color: var(--color-text);">{{ routine()?.type }}</p>
-                </div>
-              </div>
-              <a [routerLink]="['/routines', routine()?.id, 'edit']" class="btn-secondary w-full text-center">Edit Routine</a>
             </div>
-          </app-card>
-
-          <div class="lg:col-span-2">
-            <app-card>
-              <div class="p-5">
-                <div class="flex items-center justify-between mb-4">
-                  <h3 class="text-base font-semibold font-display" style="color: var(--color-text);">Exercises ({{ exercises().length }})</h3>
-                  @if (!showAddForm()) {
-                    <button (click)="showAddForm.set(true)" class="btn-primary text-xs px-3 py-1.5">
-                      <span class="w-3.5 h-3.5 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.plus | safeHtml"></span>
-                      Add Exercise
-                    </button>
-                  }
+            <div class="p-6">
+              <p class="text-[13px] leading-relaxed" style="color: var(--color-text);">{{ routine()!.description }}</p>
+              <div class="flex items-center gap-5 mt-5">
+                <div>
+                  <p class="eyebrow-muted mb-1">Frequency</p>
+                  <p class="stat-figure text-2xl">{{ routine()!.frequency }}<span class="text-sm font-mono ml-1" style="color: var(--color-muted);">x/week</span></p>
                 </div>
-
-                @if (exercisesError()) { <app-error-message [message]="exercisesError()" /> }
-
-                @if (showAddForm()) {
-                  <div class="flex flex-wrap items-end gap-2 mb-4 p-4 rounded-lg border border-border" style="background-color: var(--color-surface);">
-                    <div class="flex-1 min-w-40">
-                      <label class="block text-xs font-medium mb-1" style="color: var(--color-muted);">Exercise</label>
-                      <select [(ngModel)]="newExerciseId" class="w-full px-3 py-2 text-sm border border-border rounded-lg transition-all outline-none" style="background-color: var(--color-card); color: var(--color-text);">
-                        <option value="0" disabled>Select exercise</option>
-                        @for (ex of availableExercises(); track ex.id) { <option [ngValue]="ex.id">{{ ex.name }} ({{ ex.muscleGroup }})</option> }
-                      </select>
-                    </div>
-                    <div class="w-24">
-                      <label class="block text-xs font-medium mb-1" style="color: var(--color-muted);">Step</label>
-                      <input type="number" [(ngModel)]="newStepNumber" min="1" class="w-full px-3 py-2 text-sm border border-border rounded-lg transition-all outline-none" style="background-color: var(--color-card); color: var(--color-text);" />
-                    </div>
-                    <button (click)="addExercise()" class="btn-primary text-xs px-3 py-2">Add</button>
-                    <button (click)="showAddForm.set(false)" class="btn-ghost text-xs px-3 py-2">Cancel</button>
-                  </div>
-                }
-
-                @if (exercises().length === 0) {
-                  <div class="flex flex-col items-center py-12 gap-3">
-                    <app-mascot variant="clipboard" size="lg" alt="No exercises" />
-                    <p class="text-sm font-semibold font-display" style="color: var(--color-text);">No exercises in this routine</p>
-                    <p class="text-xs" style="color: var(--color-muted);">Add exercises to build your routine.</p>
-                  </div>
-                } @else {
-                  <div class="space-y-2">
-                    @for (re of exercises(); track re.exerciseId) {
-                      <div class="flex items-center gap-3 px-4 py-3 rounded-lg border border-border/50" style="background-color: var(--color-surface);">
-                        <span class="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold font-display" style="background-color: var(--color-accent-dim); color: var(--color-accent);">{{ re.stepNumber }}</span>
-                        <div class="flex-1">
-                          <p class="text-sm font-medium" style="color: var(--color-text);">{{ exerciseNames()[re.exerciseId] ?? 'Exercise #' + re.exerciseId }}</p>
-                        </div>
-                        <button (click)="confirmRemoveExercise(re.exerciseId)" class="btn-ghost text-xs text-danger hover:text-danger px-2 py-1" aria-label="Remove exercise">
-                          <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.trash | safeHtml"></span>
-                        </button>
-                      </div>
-                    }
-                  </div>
-                }
+                <div>
+                  <p class="eyebrow-muted mb-1">Type</p>
+                  <em class="tag" [class.red]="routine()!.type === 'customized'">{{ routine()!.type === 'default' ? 'Default' : 'Customized' }}</em>
+                </div>
               </div>
-            </app-card>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">PROGRAM</p>
+                <h2>Exercises <span class="font-mono text-sm" style="color: var(--color-muted);">({{ exercises().length }})</span></h2>
+              </div>
+              @if (!showAddForm()) {
+                <button class="btn-primary" (click)="showAddForm.set(true)">
+                  <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.plus | safeHtml" aria-hidden="true"></span>
+                  Add exercise
+                </button>
+              }
+            </div>
+
+            <div class="p-6">
+              @if (exercisesError()) { <app-error-message [message]="exercisesError()" /> }
+
+              @if (showAddForm()) {
+                <div class="flex flex-wrap items-end gap-2 mb-5 p-4 rounded-none" style="background-color: var(--color-surface); border: 1px solid var(--color-border);">
+                  <div class="flex-1 min-w-40">
+                    <label class="field-label">Exercise</label>
+                    <select [(ngModel)]="newExerciseId" class="input">
+                      <option value="0" disabled>Select exercise</option>
+                      @for (ex of availableExercises(); track ex.id) { <option [ngValue]="ex.id">{{ ex.name }} ({{ ex.muscleGroup }})</option> }
+                    </select>
+                  </div>
+                  <div class="w-24">
+                    <label class="field-label">Step</label>
+                    <input type="number" [(ngModel)]="newStepNumber" min="1" class="input font-mono" />
+                  </div>
+                  <button (click)="addExercise()" class="btn-primary text-xs px-3 py-2">Add</button>
+                  <button (click)="showAddForm.set(false)" class="btn-ghost text-xs px-3 py-2">Cancel</button>
+                </div>
+              }
+
+              @if (exercises().length === 0) {
+                <p class="text-[13px] py-8 text-center" style="color: var(--color-muted);">No exercises in this routine yet.</p>
+              } @else {
+                @for (re of exercises(); track re.exerciseId) {
+                  <div class="exercise-row">
+                    <span class="check-button" aria-hidden="true">
+                      <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.dumbbell | safeHtml"></span>
+                    </span>
+                    <span class="set-summary font-mono" style="color: var(--color-accent);">{{ pad(re.stepNumber) }}</span>
+                    <span><b>{{ exerciseNames()[re.exerciseId] ?? 'Exercise #' + re.exerciseId }}</b><small>{{ muscleLabel(re.exerciseId) }}</small></span>
+                    <button class="icon-button" (click)="confirmRemoveExercise(re.exerciseId)" aria-label="Remove exercise">
+                      <span class="w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.trash | safeHtml"></span>
+                    </button>
+                  </div>
+                }
+              }
+            </div>
           </div>
         </div>
       }
@@ -122,6 +122,7 @@ import { ICONS } from '../../shared/icons';
 })
 export class RoutineDetailPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly routineService = inject(RoutineService);
   private readonly routineExerciseService = inject(RoutineExerciseService);
   private readonly exerciseService = inject(ExerciseService);
@@ -135,9 +136,16 @@ export class RoutineDetailPage implements OnInit {
   protected readonly loading = signal(true);
   protected readonly exercisesError = signal<string | null>(null);
   protected readonly showAddForm = signal(false);
+  protected readonly pad = (n: number) => String(n).padStart(2, '0');
   protected newExerciseId = 0;
   protected newStepNumber = 1;
   private routineId = 0;
+
+  protected go(url: unknown[]): void { this.router.navigate(url as string[]); }
+  protected muscleLabel(exerciseId: number): string {
+    const ex = this.availableExercises().find(e => e.id === exerciseId);
+    return ex ? (ex.muscleGroup.charAt(0).toUpperCase() + ex.muscleGroup.slice(1)) : '';
+  }
 
   ngOnInit() {
     this.routineId = Number(this.route.snapshot.paramMap.get('id'));

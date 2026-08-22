@@ -2,68 +2,59 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
+import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
 import { ExerciseService } from '../../services/exercise.service';
 import { ToastService } from '../../shared/services/toast.service';
 import type { CreateExerciseDto, UpdateExerciseDto } from '../../models/exercise.model';
 import type { MuscleGroup } from '../../models/api-response.model';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { MascotComponent } from '../../shared/components/mascot.component';
 import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-exercise-form',
   standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, SafeHtmlPipe, MascotComponent],
+  imports: [RouterLink, FormsModule, ErrorMessageComponent, SectionHeadingComponent, SafeHtmlPipe],
   template: `
-    <div class="p-5 lg:p-8 max-w-2xl mx-auto space-y-5 animate-fade-in">
-      <a routerLink="/exercises" class="inline-flex items-center gap-1.5 text-[13px] font-medium w-fit transition-colors hover:text-[var(--color-text)]" style="color: var(--color-muted);">
-        <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
-        Back to exercises
-      </a>
+    <div class="page narrow animate-fade-in">
+      <app-section-heading
+        [eyebrow]="isEdit() ? 'MOVEMENT LIBRARY / EDIT' : 'MOVEMENT LIBRARY / CREATE'"
+        [title]="isEdit() ? 'Update the details.' : 'New exercise.'"
+      />
 
-      <div class="panel">
-        <div class="flex items-center gap-4 px-6 py-5" style="border-bottom: 1px solid var(--color-border);">
-          <app-mascot variant="clipboard" size="sm" alt="" />
-          <div>
-            <p class="eyebrow-muted mb-1">{{ isEdit() ? 'Edit exercise' : 'New exercise' }}</p>
-            <h1 class="text-lg font-bold font-display tracking-tightest leading-none">{{ isEdit() ? 'Update the details' : 'Add to your library' }}</h1>
-          </div>
+      <div class="panel worksheet">
+        <app-error-message [message]="error()" />
+
+        <p class="eyebrow">01 / IDENTITY</p>
+        <label>
+          Exercise name
+          <input id="name" [(ngModel)]="form.name" name="name" required placeholder="e.g. Bench press" />
+        </label>
+
+        <p class="eyebrow">02 / CLASSIFICATION</p>
+        <label>
+          Muscle group
+          <select id="muscleGroup" [(ngModel)]="form.muscleGroup" name="muscleGroup" required>
+            <option value="" disabled>Select a muscle group</option>
+            <option value="chest">Chest</option><option value="back">Back</option><option value="legs">Legs</option><option value="arms">Arms</option><option value="delts">Delts</option><option value="abs">Abs</option>
+          </select>
+        </label>
+        <label>
+          Description
+          <textarea id="description" [(ngModel)]="form.description" name="description" required rows="2" placeholder="Describe the exercise..."></textarea>
+        </label>
+        <label>
+          Execution tip
+          <textarea id="executionTip" [(ngModel)]="form.executionTip" name="executionTip" required rows="2" placeholder="How to perform this exercise correctly..."></textarea>
+        </label>
+
+        <p class="eyebrow">03 / SAVE</p>
+        <div class="form-actions">
+          <button type="submit" [disabled]="submitting()" class="button primary" (click)="onSubmit()">
+            {{ submitting() ? 'Saving...' : isEdit() ? 'Update exercise' : 'Create exercise' }}
+            <span class="w-[15px] h-[15px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowUpRight | safeHtml" aria-hidden="true"></span>
+          </button>
+          <a routerLink="/exercises" class="button">Cancel</a>
         </div>
-
-        <form (ngSubmit)="onSubmit()" class="p-6 space-y-5">
-          <app-error-message [message]="error()" />
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Name</label>
-            <input [(ngModel)]="form.name" name="name" required placeholder="e.g. Bench Press" class="input" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Muscle Group</label>
-            <select [(ngModel)]="form.muscleGroup" name="muscleGroup" required class="input">
-              <option value="" disabled>Select a muscle group</option>
-              <option value="chest">Chest</option><option value="back">Back</option><option value="legs">Legs</option><option value="arms">Arms</option><option value="delts">Delts</option><option value="abs">Abs</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Description</label>
-            <textarea [(ngModel)]="form.description" name="description" required rows="3" placeholder="Describe the exercise..." class="input resize-none"></textarea>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Execution Tip</label>
-            <textarea [(ngModel)]="form.executionTip" name="executionTip" required rows="2" placeholder="How to perform this exercise correctly..." class="input resize-none"></textarea>
-          </div>
-
-          <div class="flex items-center gap-3 pt-2" style="border-top: 1px solid var(--color-border);">
-            <button type="submit" [disabled]="submitting()" class="btn-primary">
-              @if (submitting()) { <span class="w-4 h-4 rounded-full animate-spin border-2 border-white/30 border-t-white"></span> }
-              {{ submitting() ? 'Saving...' : isEdit() ? 'Update Exercise' : 'Create Exercise' }}
-            </button>
-            <a routerLink="/exercises" class="btn-secondary">Cancel</a>
-          </div>
-        </form>
       </div>
     </div>
   `,

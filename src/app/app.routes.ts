@@ -17,6 +17,7 @@ import { SessionListPage } from './features/sessions/session-list.page';
 import { SessionFormPage } from './features/sessions/session-form.page';
 import { SessionDetailPage } from './features/sessions/session-detail.page';
 import { AssignmentPage } from './features/assignments/assignment.page';
+import { ProgressPage } from './features/progress/progress.page';
 import { AuthService } from './core/services/auth.service';
 
 const authGuard: CanActivateFn = () => {
@@ -49,6 +50,7 @@ export const routes: Routes = [
       { path: 'sessions',         component: SessionListPage,     title: 'Sessions' },
       { path: 'sessions/new',     component: SessionFormPage,     title: 'New Session' },
       { path: 'sessions/:id',     component: SessionDetailPage,   title: 'Session Detail' },
+      { path: 'progress',         component: ProgressPage,        title: 'Progress' },
       { path: 'assignments',      component: AssignmentPage,      title: 'Assignments' },
     ],
   },

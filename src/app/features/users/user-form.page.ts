@@ -2,67 +2,57 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
+import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
 import { UserService } from '../../services/user.service';
 import { ToastService } from '../../shared/services/toast.service';
 import type { CreateUserDto } from '../../models/user.model';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { MascotComponent } from '../../shared/components/mascot.component';
 import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-user-form',
   standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, SafeHtmlPipe, MascotComponent],
+  imports: [RouterLink, FormsModule, ErrorMessageComponent, SectionHeadingComponent, SafeHtmlPipe],
   template: `
-    <div class="p-5 lg:p-8 max-w-2xl mx-auto space-y-5 animate-fade-in">
-      <a routerLink="/users" class="inline-flex items-center gap-1.5 text-[13px] font-medium w-fit transition-colors hover:text-[var(--color-text)]" style="color: var(--color-muted);">
-        <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
-        Back to users
-      </a>
+    <div class="page narrow animate-fade-in">
+      <app-section-heading
+        [eyebrow]="isEdit() ? 'MEMBERS / EDIT' : 'MEMBERS / CREATE'"
+        [title]="isEdit() ? 'Update the account.' : 'Register a member.'"
+      />
 
-      <div class="panel">
-        <div class="flex items-center gap-4 px-6 py-5" style="border-bottom: 1px solid var(--color-border);">
-          <app-mascot variant="clipboard" size="sm" alt="" />
-          <div>
-            <p class="eyebrow-muted mb-1">{{ isEdit() ? 'Edit user' : 'New user' }}</p>
-            <h1 class="text-lg font-bold font-display tracking-tightest leading-none">{{ isEdit() ? 'Update the account' : 'Register a member' }}</h1>
-          </div>
+      <div class="panel worksheet">
+        <app-error-message [message]="error()" />
+
+        <p class="eyebrow">01 / PROFILE</p>
+        <label>
+          First name
+          <input id="name" [(ngModel)]="form.name" name="name" required placeholder="John" />
+        </label>
+        <label>
+          Last name
+          <input id="lastName" [(ngModel)]="form.lastName" name="lastName" required placeholder="Doe" />
+        </label>
+
+        <p class="eyebrow">02 / ACCESS</p>
+        <label>
+          Email address
+          <input id="email" type="email" [(ngModel)]="form.email" name="email" required placeholder="john@example.com" />
+        </label>
+        @if (!isEdit()) {
+          <label>
+            Password
+            <input id="password" type="password" [(ngModel)]="form.password" name="password" required placeholder="••••••••" />
+          </label>
+        }
+
+        <p class="eyebrow">03 / SAVE</p>
+        <div class="form-actions">
+          <button type="submit" [disabled]="submitting()" class="button primary" (click)="onSubmit()">
+            {{ submitting() ? 'Saving...' : isEdit() ? 'Update user' : 'Create user' }}
+            <span class="w-[15px] h-[15px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowUpRight | safeHtml" aria-hidden="true"></span>
+          </button>
+          <a routerLink="/users" class="button">Cancel</a>
         </div>
-
-        <form (ngSubmit)="onSubmit()" class="p-6 space-y-5">
-          <app-error-message [message]="error()" />
-
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">First Name</label>
-              <input [(ngModel)]="form.name" name="name" required class="input" placeholder="John" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Last Name</label>
-              <input [(ngModel)]="form.lastName" name="lastName" required class="input" placeholder="Doe" />
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Email</label>
-            <input type="email" [(ngModel)]="form.email" name="email" required class="input" placeholder="john@example.com" />
-          </div>
-
-          @if (!isEdit()) {
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Password</label>
-              <input type="password" [(ngModel)]="form.password" name="password" required class="input" placeholder="••••••••" />
-            </div>
-          }
-
-          <div class="flex items-center gap-3 pt-2" style="border-top: 1px solid var(--color-border);">
-            <button type="submit" [disabled]="submitting()" class="btn-primary">
-              @if (submitting()) { <span class="w-4 h-4 rounded-full animate-spin border-2 border-white/30 border-t-white"></span> }
-              {{ submitting() ? 'Saving...' : isEdit() ? 'Update User' : 'Create User' }}
-            </button>
-            <a routerLink="/users" class="btn-secondary">Cancel</a>
-          </div>
-        </form>
       </div>
     </div>
   `,
@@ -72,6 +62,7 @@ export class UserFormPage implements OnInit {
   private readonly router = inject(Router);
   private readonly userService = inject(UserService);
   private readonly toast = inject(ToastService);
+
   protected readonly icons = ICONS;
   protected readonly isEdit = signal(false);
   protected readonly submitting = signal(false);

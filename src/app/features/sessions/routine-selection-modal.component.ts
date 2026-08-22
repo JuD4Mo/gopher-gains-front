@@ -1,9 +1,10 @@
-import { Component, inject, signal, input, OnInit, output } from '@angular/core';
+import { Component, inject, signal, input, computed, OnInit, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CardComponent } from '../../shared/components/card.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { FilterTabsComponent } from '../../shared/components/filter-tabs.component';
+import { SearchFieldComponent } from '../../shared/components/search-field.component';
 import { RoutineService } from '../../services/routine.service';
 import { UserRoutineService } from '../../services/user-routine.service';
 import { RoutineExerciseService } from '../../services/routine-exercise.service';
@@ -20,111 +21,56 @@ interface RoutineWithExerciseCount extends Routine {
 @Component({
   selector: 'app-routine-selection-modal',
   standalone: true,
-  imports: [FormsModule, CardComponent, LoadingSpinnerComponent, ErrorMessageComponent, EmptyStateComponent, SafeHtmlPipe],
+  imports: [FormsModule, LoadingSpinnerComponent, ErrorMessageComponent, EmptyStateComponent, FilterTabsComponent, SearchFieldComponent, SafeHtmlPipe],
   template: `
-    <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <app-card class="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" (click)="onClose()">
+      <div class="panel w-full max-w-2xl max-h-[90vh] overflow-y-auto" (click)="$event.stopPropagation()">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">NEW SESSION</p>
+            <h2>Select a routine</h2>
+          </div>
+          <button class="icon-button" (click)="onClose()" aria-label="Close">
+            <span class="w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.close | safeHtml"></span>
+          </button>
+        </div>
+
         <div class="p-6">
-          <div class="flex items-center justify-between mb-6">
-            <h2 class="text-2xl font-bold font-display text-text">Select Your Routine</h2>
-            <button (click)="onClose()" class="btn-ghost px-2">
-              <span class="w-5 h-5 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.close | safeHtml"></span>
-            </button>
-          </div>
-
           <app-error-message [message]="error()" />
-
-          <div class="flex gap-2 mb-6">
-            <button 
-              (click)="activeTab.set('suggested')"
-              [class.bg-accent]="activeTab() === 'suggested'"
-              [class.text-white]="activeTab() === 'suggested'"
-              [class.bg-surface-light]="activeTab() !== 'suggested'"
-              class="px-4 py-2 rounded-lg font-medium text-sm transition-colors"
-            >
-              Suggested
-            </button>
-            <button 
-              (click)="activeTab.set('all')"
-              [class.bg-accent]="activeTab() === 'all'"
-              [class.text-white]="activeTab() === 'all'"
-              [class.bg-surface-light]="activeTab() !== 'all'"
-              class="px-4 py-2 rounded-lg font-medium text-sm transition-colors"
-            >
-              All Routines
-            </button>
-          </div>
 
           @if (loading()) {
             <app-loading-spinner size="lg" />
-          } @else if (activeTab() === 'suggested') {
-            @if (suggestedRoutines().length === 0) {
-              <app-empty-state [icon]="icons.emptyBox" title="No suggested routines" message="All routines will appear in All Routines tab." />
-            } @else {
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                @for (routine of suggestedRoutines(); track routine.id) {
-                  <button 
-                    (click)="selectRoutine(routine)"
-                    [disabled]="assigning()"
-                    class="text-left p-4 rounded-lg border-2 border-border hover:border-accent hover:bg-surface-light transition-all disabled:opacity-50 group"
-                  >
-                    <div class="flex items-start justify-between mb-2">
-                      <h3 class="font-semibold text-text group-hover:text-accent transition-colors">{{ routine.name }}</h3>
-                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                        [class.bg-teal/10]="routine.type === 'default'"
-                        [class.text-teal]="routine.type === 'default'"
-                        [class.bg-accent/10]="routine.type !== 'default'"
-                        [class.text-accent]="routine.type !== 'default'"
-                      >
-                        {{ routine.type === 'default' ? 'Default' : 'Customized' }}
-                      </span>
-                    </div>
-                    @if (routine.description) {
-                      <p class="text-xs text-text-muted mb-3 line-clamp-2">{{ routine.description }}</p>
-                    }
-                    <div class="flex items-center gap-1 text-xs text-text-muted">
-                      <span class="w-3.5 h-3.5 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.exercises | safeHtml"></span>
-                      {{ routine.exerciseCount }} exercises
-                    </div>
-                  </button>
-                }
-              </div>
-            }
           } @else {
-            <div class="mb-4">
-              <input 
-                type="text" 
-                [(ngModel)]="searchQuery" 
-                placeholder="Search routines..."
-                class="w-full px-3.5 py-2.5 text-sm border border-border rounded-lg bg-surface-light focus:bg-card focus:border-accent/30 focus:ring-2 focus:ring-accent/10 transition-all outline-none"
-              />
+            <div class="toolbar">
+              <app-filter-tabs [options]="['Suggested', 'All routines']" [selected]="activeTab()" (selectedChange)="activeTab.set($event)" />
             </div>
 
-            @if (filteredRoutines().length === 0) {
+            @if (activeTab() === 'All routines') {
+              <div class="mb-4">
+                <app-search-field [query]="searchQuery()" placeholder="Search routines..." (queryChange)="searchQuery.set($event)" />
+              </div>
+            }
+
+            @if (activeTab() === 'Suggested' && suggestedRoutines().length === 0) {
+              <app-empty-state [icon]="icons.emptyBox" title="No suggested routines" message="All routines will appear in All Routines tab." />
+            } @else if (activeTab() === 'All routines' && filteredRoutines().length === 0) {
               <app-empty-state [icon]="icons.emptyBox" title="No routines found" message="Try adjusting your search or create a new routine." />
             } @else {
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                @for (routine of filteredRoutines(); track routine.id) {
-                  <button 
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-px rounded-none overflow-hidden" style="background-color: var(--color-border);">
+                @for (routine of visibleRoutines(); track routine.id) {
+                  <button
                     (click)="selectRoutine(routine)"
                     [disabled]="assigning()"
-                    class="text-left p-4 rounded-lg border-2 border-border hover:border-accent hover:bg-surface-light transition-all disabled:opacity-50 group"
+                    class="group text-left p-4 transition-all disabled:opacity-50" style="background-color: var(--color-card);"
                   >
-                    <div class="flex items-start justify-between mb-2">
-                      <h3 class="font-semibold text-text group-hover:text-accent transition-colors">{{ routine.name }}</h3>
-                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                        [class.bg-teal/10]="routine.type === 'default'"
-                        [class.text-teal]="routine.type === 'default'"
-                        [class.bg-accent/10]="routine.type !== 'default'"
-                        [class.text-accent]="routine.type !== 'default'"
-                      >
-                        {{ routine.type === 'default' ? 'Default' : 'Customized' }}
-                      </span>
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                      <h3 class="font-display font-semibold tracking-tight text-[15px] group-hover:text-[var(--color-accent)] transition-colors">{{ routine.name }}</h3>
+                      <em class="tag flex-shrink-0" [class.red]="routine.type === 'customized'">{{ routine.type === 'default' ? 'Default' : 'Customized' }}</em>
                     </div>
                     @if (routine.description) {
-                      <p class="text-xs text-text-muted mb-3 line-clamp-2">{{ routine.description }}</p>
+                      <p class="text-xs leading-relaxed mb-3 line-clamp-2" style="color: var(--color-muted);">{{ routine.description }}</p>
                     }
-                    <div class="flex items-center gap-1 text-xs text-text-muted">
+                    <div class="flex items-center gap-1.5 text-xs font-mono" style="color: var(--color-faint);">
                       <span class="w-3.5 h-3.5 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.exercises | safeHtml"></span>
                       {{ routine.exerciseCount }} exercises
                     </div>
@@ -134,7 +80,7 @@ interface RoutineWithExerciseCount extends Routine {
             }
           }
         </div>
-      </app-card>
+      </div>
     </div>
   `,
 })
@@ -152,12 +98,21 @@ export class RoutineSelectionModalComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly assigning = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly activeTab = signal<'suggested' | 'all'>('suggested');
+  protected readonly activeTab = signal('Suggested');
   protected readonly searchQuery = signal('');
 
   protected readonly allRoutines = signal<RoutineWithExerciseCount[]>([]);
   protected readonly suggestedRoutines = signal<RoutineWithExerciseCount[]>([]);
-  protected readonly filteredRoutines = signal<RoutineWithExerciseCount[]>([]);
+
+  protected readonly filteredRoutines = computed(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    if (!q) return this.allRoutines();
+    return this.allRoutines().filter(r => r.name.toLowerCase().includes(q) || (r.description ?? '').toLowerCase().includes(q));
+  });
+
+  protected readonly visibleRoutines = computed(() =>
+    this.activeTab() === 'Suggested' ? this.suggestedRoutines() : this.filteredRoutines(),
+  );
 
   private readonly assignedRoutineIds = signal<Set<number>>(new Set());
 
@@ -206,7 +161,6 @@ export class RoutineSelectionModalComponent implements OnInit {
             const assigned = this.assignedRoutineIds();
             this.allRoutines.set(routinesWithCounts);
             this.suggestedRoutines.set(routinesWithCounts.filter((r) => assigned.has(r.id)).slice(0, 4));
-            this.filteredRoutines.set(routinesWithCounts);
             this.loading.set(false);
           },
         });

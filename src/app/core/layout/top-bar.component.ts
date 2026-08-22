@@ -1,52 +1,34 @@
 import { Component, input, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { SidebarService } from './sidebar.service';
-import { ThemeService } from '../services/theme.service';
+import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
+import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-top-bar',
   standalone: true,
+  imports: [SafeHtmlPipe],
   template: `
-    <header
-      class="h-14 flex items-center justify-between px-5 lg:px-7 flex-shrink-0"
-      style="background-color: var(--color-surface); border-bottom: 1px solid var(--color-border);"
-    >
-      <!-- Left: hamburger + breadcrumb -->
-      <div class="flex items-center gap-3">
-        <button
-          (click)="sidebar.toggle()"
-          class="lg:hidden p-2 -ml-1 rounded-lg transition-colors"
-          style="color: var(--color-muted);"
-          aria-label="Toggle sidebar"
-        >
-          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
-            <line x1="3" y1="6" x2="21" y2="6"/>
-            <line x1="3" y1="12" x2="21" y2="12"/>
-            <line x1="3" y1="18" x2="21" y2="18"/>
-          </svg>
-        </button>
-        @if (title()) {
-          <span class="text-[13px] font-semibold" style="color: var(--color-text);">{{ title() }}</span>
-        }
+    <header class="topbar">
+      <button class="mobile-menu" (click)="sidebar.toggle()" aria-label="Open navigation">
+        <span class="w-[19px] h-[19px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.menu | safeHtml" aria-hidden="true"></span>
+      </button>
+
+      <div class="crumb">GOPHER GAINS
+        <span class="w-[13px] h-[13px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.chevronRight | safeHtml" aria-hidden="true"></span>
+        <span>{{ title() || 'TRAINING' }}</span>
       </div>
 
-      <!-- Right: theme toggle -->
-      <div class="flex items-center gap-2">
-        <button
-          (click)="theme.toggle()"
-          class="p-2 rounded-lg transition-all"
-          style="color: var(--color-muted);"
-          [attr.aria-label]="theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
-        >
-          @if (theme.isDark()) {
-            <svg viewBox="0 0 24 24" style="width:16px;height:16px;" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"/>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-            </svg>
-          } @else {
-            <svg viewBox="0 0 24 24" style="width:16px;height:16px;" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-            </svg>
-          }
+      <div class="top-actions">
+        <button aria-label="Help">
+          <span class="w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.help | safeHtml" aria-hidden="true"></span>
+        </button>
+        <button aria-label="Notifications">
+          <span class="w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.bell | safeHtml" aria-hidden="true"></span>
+        </button>
+        <button class="button primary" (click)="startWorkout()">
+          <span class="w-[14px] h-[14px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.workout | safeHtml" aria-hidden="true"></span>
+          Log a set
         </button>
       </div>
     </header>
@@ -55,5 +37,10 @@ import { ThemeService } from '../services/theme.service';
 export class TopBarComponent {
   readonly title = input<string>('');
   protected readonly sidebar = inject(SidebarService);
-  protected readonly theme   = inject(ThemeService);
+  private readonly router = inject(Router);
+  protected readonly icons = ICONS;
+
+  startWorkout(): void {
+    this.router.navigate(['/sessions/new']);
+  }
 }

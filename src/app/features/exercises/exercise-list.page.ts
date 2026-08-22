@@ -1,106 +1,144 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { Component, inject, signal, OnInit, DestroyRef } from '@angular/core';
+import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { MuscleGroupBadgeComponent } from '../../shared/components/muscle-group-badge.component';
+import { SearchFieldComponent } from '../../shared/components/search-field.component';
+import { FilterTabsComponent } from '../../shared/components/filter-tabs.component';
+import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
+import { IndexListComponent, IndexEntry } from '../../shared/components/index-list.component';
 import { ExerciseService } from '../../services/exercise.service';
+import { ExerciseSetService } from '../../services/exercise-set.service';
 import type { Exercise } from '../../models/exercise.model';
+import type { ExerciseSet } from '../../models/exercise-set.model';
 import type { PaginationMeta } from '../../models/api-response.model';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
 import { ICONS } from '../../shared/icons';
+import { catchError, of } from 'rxjs';
 
 @Component({
   selector: 'app-exercise-list',
   standalone: true,
-  imports: [RouterLink, FormsModule, LoadingSpinnerComponent, EmptyStateComponent, PaginationComponent, ErrorMessageComponent, MuscleGroupBadgeComponent, SafeHtmlPipe],
+  imports: [
+    LoadingSpinnerComponent, EmptyStateComponent,
+    PaginationComponent, ErrorMessageComponent, SearchFieldComponent,
+    FilterTabsComponent, SectionHeadingComponent, IndexListComponent,
+  ],
   template: `
-    <div class="p-5 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
+    <div class="page animate-fade-in">
+      <app-section-heading
+        [eyebrow]="'MOVEMENT LIBRARY / ' + totalCount() + ' TOTAL'"
+        title="Exercises."
+        action="New exercise"
+        (actionClick)="go('/exercises/new')"
+      />
 
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-xl font-bold font-display" style="color: var(--color-text);">Exercises</h2>
-          <p class="text-sm font-mono mt-1" style="color: var(--color-muted);">Exercise catalog</p>
+      <div class="toolbar">
+        <app-search-field [query]="nameFilter" placeholder="Search index" (queryChange)="onSearch($event)" />
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="mono uppercase">Filter</span>
+          <app-filter-tabs [options]="muscleOptions" [selected]="muscleFilter" (selectedChange)="onMuscle($event)" />
         </div>
-        <a routerLink="/exercises/new" class="btn-primary">
-          <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.plus | safeHtml"></span>
-          New Exercise
-        </a>
       </div>
 
-      <div class="card">
-        <div class="flex items-center gap-3 p-5" style="border-bottom: 1px solid var(--color-border);">
-          <div class="relative flex-1 max-w-xs">
-            <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none [&>svg]:w-4 [&>svg]:h-4" style="color: var(--color-muted);" [innerHTML]="icons.search | safeHtml"></div>
-            <input [(ngModel)]="nameFilter" (input)="onFilterChange()" placeholder="Search exercises..." class="input pl-9" />
-          </div>
-          <select [(ngModel)]="muscleFilter" (change)="onFilterChange()" class="input max-w-[160px]">
-            <option value="">All muscles</option>
-            <option value="chest">Chest</option><option value="back">Back</option><option value="legs">Legs</option><option value="arms">Arms</option><option value="delts">Delts</option><option value="abs">Abs</option>
-          </select>
-        </div>
-
-        @if (loading()) { <app-loading-spinner /> }
-        @else if (error()) { <app-error-message [message]="error()" /> }
-        @else if (exercises().length === 0) {
+      @if (loading()) { <app-loading-spinner /> }
+      @else if (error()) { <app-error-message [message]="error()" /> }
+      @else if (exercises().length === 0) {
+        <div class="panel">
           <app-empty-state [icon]="icons.emptyBox" title="No exercises yet" message="Create your first exercise to get started." />
-        } @else {
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-              <thead>
-                <tr>
-                  <th class="table-header-cell">Name</th>
-                  <th class="table-header-cell">Muscle</th>
-                  <th class="table-header-cell hidden md:table-cell">Description</th>
-                  <th class="table-header-cell text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (ex of exercises(); track ex.id) {
-                  <tr class="table-row">
-                    <td class="table-cell font-medium">{{ ex.name }}</td>
-                    <td class="table-cell"><app-muscle-group-badge [group]="ex.muscleGroup" /></td>
-                    <td class="table-cell hidden md:table-cell max-w-xs truncate" style="color: var(--color-muted);">{{ ex.description }}</td>
-                    <td class="table-cell text-right">
-                      <a [routerLink]="['/exercises', ex.id]" class="btn-ghost text-xs px-2.5 py-1.5" [attr.aria-label]="'Edit ' + ex.name">
-                        <span class="w-3.5 h-3.5 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.edit | safeHtml"></span>
-                        Edit
-                      </a>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <div class="px-5 pb-5">
-            <app-pagination [meta]="pagination()" (pageChange)="onPageChange($event)" />
-          </div>
-        }
-      </div>
+        </div>
+      } @else {
+        <app-index-list
+          title="Movement catalog"
+          [entries]="entries()"
+          [countLabel]="totalCount() + ' TOTAL'"
+          (itemClick)="go('/exercises/' + exercises()[$event].id)"
+        />
+        <div class="pt-5">
+          <app-pagination [meta]="pagination()" (pageChange)="onPageChange($event)" />
+        </div>
+      }
     </div>
   `,
 })
 export class ExerciseListPage implements OnInit {
   private readonly exerciseService = inject(ExerciseService);
-  protected readonly icons = ICONS;
-  protected readonly exercises = signal<Exercise[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly error = signal<string | null>(null);
-  protected readonly pagination = signal<PaginationMeta>({ page: 1, perPage: 10, pageCount: 0, totalCount: 0 });
-  protected nameFilter = '';
-  protected muscleFilter = '';
+  private readonly setService      = inject(ExerciseSetService);
+  private readonly router          = inject(Router);
+  private readonly destroyRef      = inject(DestroyRef);
+
+  protected readonly icons        = ICONS;
+  protected readonly muscleOptions = ['All', 'Chest', 'Back', 'Legs', 'Arms', 'Delts', 'Abs'];
+
+  protected readonly exercises    = signal<Exercise[]>([]);
+  protected readonly loading      = signal(true);
+  protected readonly error        = signal<string | null>(null);
+  protected readonly pagination   = signal<PaginationMeta>({ page: 1, perPage: 10, pageCount: 0, totalCount: 0 });
+  protected readonly totalCount   = signal(0);
+  protected readonly lastSets     = signal<Map<number, ExerciseSet>>(new Map());
+
+  protected nameFilter    = '';
+  protected muscleFilter  = 'All';
   private currentPage = 1;
 
+  protected readonly entries = signal<IndexEntry[]>([]);
+
+  protected go(url: string): void { this.router.navigateByUrl(url); }
+  protected muscleLabel(g: string): string { return g ? g.charAt(0).toUpperCase() + g.slice(1) : '—'; }
+
   ngOnInit() { this.load(); }
+
   private load() {
     this.loading.set(true); this.error.set(null);
-    this.exerciseService.getAll({ name: this.nameFilter || undefined, muscleGroup: this.muscleFilter || undefined, page: this.currentPage }).subscribe({
-      next: (res) => { this.exercises.set(res.data); if (res.meta) this.pagination.set(res.meta); this.loading.set(false); },
-      error: (err) => { this.error.set(err.error?.message ?? err.message ?? 'Failed to load exercises'); this.loading.set(false); },
+    this.exerciseService.getAll({
+      name: this.nameFilter || undefined,
+      muscleGroup: this.muscleFilter === 'All' ? undefined : this.muscleFilter.toLowerCase(),
+      page: this.currentPage,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res) => {
+        this.exercises.set(res.data);
+        if (res.meta) { this.pagination.set(res.meta); this.totalCount.set(res.meta.totalCount); }
+        this.loading.set(false);
+        this.loadLastLogged();
+      },
+      error: (err) => {
+        this.error.set(err.error?.message ?? err.message ?? 'Failed to load exercises');
+        this.loading.set(false);
+      },
     });
   }
-  protected onFilterChange() { this.currentPage = 1; this.load(); }
+
+  /** Latest set logged per visible exercise (single set query each). */
+  private loadLastLogged() {
+    const map = new Map<number, ExerciseSet>();
+    for (const ex of this.exercises()) {
+      this.setService.getAll({ exerciseId: ex.id, limit: 1, order: 'desc' })
+        .pipe(takeUntilDestroyed(this.destroyRef), catchError(() => of(null)))
+        .subscribe(res => {
+          const set = res?.data?.[0];
+          if (set) map.set(ex.id, set);
+          this.lastSets.set(new Map(map));
+          this.buildEntries();
+        });
+    }
+    this.buildEntries();
+  }
+
+  private buildEntries(): void {
+    const sets = this.lastSets();
+    this.entries.set(this.exercises().map(ex => {
+      const set = sets.get(ex.id);
+      return {
+        num: String(ex.id).padStart(3, '0'),
+        main: ex.name,
+        sub: this.muscleLabel(ex.muscleGroup),
+        meta: set ? `${set.weight} KG` : '—',
+      };
+    }));
+  }
+
+  protected onSearch(value: string) { this.nameFilter = value; this.currentPage = 1; this.load(); }
+  protected onMuscle(value: string) { this.muscleFilter = value; this.currentPage = 1; this.load(); }
   protected onPageChange(page: number) { this.currentPage = page; this.load(); }
 }

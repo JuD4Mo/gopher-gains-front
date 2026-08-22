@@ -10,50 +10,54 @@ import { ICONS } from '../icons';
   standalone: true,
   imports: [MuscleGroupBadgeComponent, SafeHtmlPipe],
   template: `
-    <div class="border-l-4 border-accent bg-surface-light rounded-r-lg p-5 space-y-3">
-      <div class="flex items-start justify-between gap-4">
+    <div class="rounded-none border overflow-hidden" style="border-color: var(--color-border); background-color: var(--color-card);">
+      <div class="flex items-start justify-between gap-4 px-5 pt-5 pb-3"
+        style="border-left: 2px solid var(--color-accent);">
         <div>
-          <h3 class="text-lg font-bold font-display text-accent">{{ exercise().name }}</h3>
+          <h3 class="font-display font-semibold text-lg leading-none" style="color: var(--color-text);">{{ exercise().name }}</h3>
           @if (exercise().muscleGroup) {
-            <app-muscle-group-badge [group]="exercise().muscleGroup" />
+            <div class="mt-2">
+              <app-muscle-group-badge [group]="exercise().muscleGroup" />
+            </div>
           }
         </div>
         @if (showBadge()) {
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
+          <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] flex-shrink-0 mt-0.5" style="color: var(--color-accent);">
             {{ setsCount() }} sets
           </span>
         }
       </div>
 
       @if (sets().length === 0) {
-        <p class="text-sm text-text-muted italic">No sets logged yet</p>
+        <p class="text-sm px-5 pb-5" style="color: var(--color-faint);">No sets logged yet</p>
       } @else {
-        <div class="overflow-x-auto -mx-5">
+        <div class="overflow-x-auto">
           <table class="w-full text-sm">
             <thead>
-              <tr class="border-b border-border">
-                <th class="text-left py-2 px-5 font-semibold text-text-muted text-xs uppercase tracking-wider">Set</th>
-                <th class="text-right py-2 px-5 font-semibold text-text-muted text-xs uppercase tracking-wider">Weight</th>
-                <th class="text-right py-2 px-5 font-semibold text-text-muted text-xs uppercase tracking-wider">Reps</th>
-                <th class="text-right py-2 px-5 font-semibold text-text-muted text-xs uppercase tracking-wider">RIR</th>
+              <tr>
+                <th class="table-header-cell w-14">Set</th>
+                <th class="table-header-cell text-right">Weight</th>
+                <th class="table-header-cell text-right">Reps</th>
+                <th class="table-header-cell text-right">RIR</th>
                 @if (showDelete()) {
-                  <th class="text-center py-2 px-5 font-semibold text-text-muted text-xs uppercase tracking-wider">Action</th>
+                  <th class="table-header-cell text-center w-12">Action</th>
                 }
               </tr>
             </thead>
             <tbody>
               @for (s of sets(); track s.id; let i = $index) {
-                <tr class="border-b border-border/50 hover:bg-card transition-colors group">
-                  <td class="py-2 px-5 text-text font-medium">{{ i + 1 }}</td>
-                  <td class="py-2 px-5 text-right font-mono text-text">{{ s.weight }} kg</td>
-                  <td class="py-2 px-5 text-right font-mono text-text">{{ s.repetitions }}</td>
-                  <td class="py-2 px-5 text-right font-mono text-text-muted">{{ s.rir }}</td>
+                <tr class="table-row group">
+                  <td class="table-cell"><span class="font-mono text-[12px] font-medium" style="color: var(--color-faint);">{{ pad(i + 1) }}</span></td>
+                  <td class="table-cell text-right font-mono font-semibold" style="color: var(--color-text); font-variant-numeric: tabular-nums;">{{ s.weight }} kg</td>
+                  <td class="table-cell text-right font-mono font-semibold" style="color: var(--color-text); font-variant-numeric: tabular-nums;">{{ s.repetitions }}</td>
+                  <td class="table-cell text-right font-mono" style="color: var(--color-muted); font-variant-numeric: tabular-nums;">{{ s.rir }}</td>
                   @if (showDelete()) {
-                    <td class="py-2 px-5 text-center">
-                      <button 
+                    <td class="table-cell text-center">
+                      <button
                         (click)="deleteSet.emit(s.id)"
-                        class="opacity-0 group-hover:opacity-100 transition-opacity text-text-muted hover:text-accent p-1"
+                        class="text-muted hover:text-danger p-1 rounded-[2px] opacity-40 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                         title="Delete set"
+                        aria-label="Delete set {{ i + 1 }}"
                       >
                         <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.trash | safeHtml"></span>
                       </button>
@@ -78,4 +82,5 @@ export class ExerciseSectionComponent {
 
   protected readonly icons = ICONS;
   protected readonly setsCount = () => this.sets().length;
+  protected readonly pad = (n: number) => String(n).padStart(2, '0');
 }

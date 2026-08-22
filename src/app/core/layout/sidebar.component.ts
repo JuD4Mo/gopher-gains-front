@@ -1,7 +1,6 @@
 import { Component, inject, computed } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { MascotComponent } from '../../shared/components/mascot.component';
 import { ICONS } from '../../shared/icons';
 import { SidebarService } from './sidebar.service';
 import { AuthService } from '../services/auth.service';
@@ -11,74 +10,59 @@ interface NavItem {
   route: string;
   icon: string;
   adminOnly?: boolean;
+  index: string;
 }
+
+const LOGOUT_ICON = `<svg viewBox="0 0 24 24" class="w-[17px] h-[17px] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
+
+const MORE_ICON = ICONS.more;
 
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [RouterLink, SafeHtmlPipe, MascotComponent],
+  imports: [RouterLink, SafeHtmlPipe],
   template: `
     @if (sidebar.open()) {
-      <div class="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm lg:hidden" (click)="sidebar.close()" role="presentation"></div>
+      <div class="fixed inset-0 z-30 bg-black/50 lg:hidden" (click)="sidebar.close()" role="presentation"></div>
     }
 
-    <aside class="fixed top-0 left-0 z-40 h-dvh w-sidebar flex flex-col select-none transition-transform duration-300 -translate-x-full lg:translate-x-0" [class.translate-x-0]="sidebar.open()" style="background-color: var(--color-sidebar); border-right: 1px solid var(--color-border);">
-      <div class="flex flex-col px-5 pt-6 pb-5 flex-shrink-0" style="border-bottom: 1px solid var(--color-border);">
-        <div class="flex items-start justify-between mb-3">
-          <a routerLink="/">
-            <app-mascot variant="main" size="sm" alt="Gopher Gains" />
+    <aside class="sidebar" [class.mobile-open]="sidebar.open()">
+      <a routerLink="/" class="brand-mark" aria-label="Gopher Gains home">
+        <span>GG</span>
+        <b>GOPHER<br />GAINS</b>
+      </a>
+
+      <p class="rail-label">VOLUME 01 / TRAINING INDEX</p>
+      <nav role="navigation" aria-label="Main navigation">
+        @for (item of navItems(); track item.route) {
+          <a
+            [routerLink]="item.route"
+            (click)="sidebar.close()"
+            [class.active]="isActive(item.route)"
+            [attr.aria-current]="isActive(item.route) ? 'page' : null"
+          >
+            <span class="nav-index">{{ item.index }}</span>
+            <span class="w-[17px] h-[17px] flex-shrink-0 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="item.icon | safeHtml" aria-hidden="true"></span>
+            {{ item.label }}
           </a>
-          <button (click)="sidebar.close()" class="lg:hidden p-1.5 rounded-md transition-colors mt-0.5" style="color: var(--color-sidebar-muted);" aria-label="Close sidebar">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-        <p class="text-[15px] font-bold font-display tracking-tightest leading-none" style="color: #F8FAFC;">
-          Gopher<span style="color: #3DB8FF;">Gains</span>
-        </p>
-        <p class="text-[11px] font-mono mt-1" style="color: var(--color-sidebar-muted);">Fitness Platform</p>
-      </div>
-
-      <nav class="flex-1 overflow-y-auto py-4 px-3" role="navigation" aria-label="Main navigation">
-        <div class="space-y-0.5">
-          @for (item of primaryItems(); track item.route) {
-            <a [routerLink]="item.route" (click)="sidebar.close()" class="group flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-all duration-150 relative"
-              [class.nav-active]="isActive(item.route)" [class.nav-inactive]="!isActive(item.route)"
-              [attr.aria-current]="isActive(item.route) ? 'page' : null">
-              @if (isActive(item.route)) {
-                <span class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r" style="background-color: var(--color-accent);"></span>
-              }
-              <span class="w-[18px] h-[18px] flex-shrink-0 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="item.icon | safeHtml"></span>
-              <span>{{ item.label }}</span>
-            </a>
-          }
-        </div>
-
-        @if (manageItems().length > 0) {
-          <div class="mt-6">
-            <p class="px-3 mb-2 text-[10px] font-semibold uppercase tracking-[0.1em]" style="color: var(--color-sidebar-muted);">Manage</p>
-            <div class="space-y-0.5">
-              @for (item of manageItems(); track item.route) {
-                <a [routerLink]="item.route" (click)="sidebar.close()" class="group flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-all duration-150 relative"
-                  [class.nav-active]="isActive(item.route)" [class.nav-inactive]="!isActive(item.route)"
-                  [attr.aria-current]="isActive(item.route) ? 'page' : null">
-                  @if (isActive(item.route)) {
-                    <span class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r" style="background-color: var(--color-accent);"></span>
-                  }
-                  <span class="w-[18px] h-[18px] flex-shrink-0 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="item.icon | safeHtml"></span>
-                  <span>{{ item.label }}</span>
-                </a>
-              }
-            </div>
-          </div>
         }
       </nav>
 
-      <div class="px-4 py-4 flex-shrink-0" style="border-top: 1px solid var(--color-border);">
-        <button (click)="logout()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-all duration-150" style="color: var(--color-sidebar-muted);">
-          <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          <span>Sign out</span>
+      <div class="rail-spacer"></div>
+
+      <div style="border-top: 1px solid #596162;">
+        <button (click)="logout()" class="flex items-center gap-3 w-full px-3 py-3 text-[13px]" style="background: transparent; border: 0; text-align: left; color: #aeb5b3; cursor: pointer;">
+          <span [innerHTML]="logoutIcon | safeHtml" aria-hidden="true"></span>
+          <span class="flex-1">Sign out</span>
         </button>
       </div>
+
+      <button class="profile">
+        <span class="avatar">{{ initials() }}</span>
+        <span><b>{{ profileName() }}</b><small>{{ profileSub() }}</small></span>
+        <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="moreIcon | safeHtml" aria-hidden="true"></span>
+      </button>
+      <div class="sidebar-foot"><span>GOPHER GAINS / 01</span><span>KEEP BUILDING</span></div>
     </aside>
   `,
 })
@@ -87,33 +71,32 @@ export class SidebarComponent {
   protected readonly sidebar = inject(SidebarService);
   private readonly auth = inject(AuthService);
 
-  protected readonly currentRole = this.auth.currentRole;
+  protected readonly logoutIcon = LOGOUT_ICON;
+  protected readonly moreIcon = MORE_ICON;
 
   private readonly allNavItems: NavItem[] = [
-    { label: 'Dashboard',   route: '/admin',       icon: ICONS.dashboard },
-    { label: 'My Dashboard',route: '/my',           icon: ICONS.dashboard },
-    { label: 'Exercises',   route: '/exercises',    icon: ICONS.exercises },
-    { label: 'Routines',    route: '/routines',     icon: ICONS.routines },
-    { label: 'Sessions',    route: '/sessions',     icon: ICONS.sessions },
-    { label: 'Users',       route: '/users',        icon: ICONS.users,       adminOnly: true },
-    { label: 'Assignments', route: '/assignments',  icon: ICONS.assignments, adminOnly: true },
+    { label: 'Overview',    route: '/admin',      icon: ICONS.dashboard,   adminOnly: true,  index: '01' },
+    { label: 'Overview',    route: '/my',         icon: ICONS.dashboard,                     index: '01' },
+    { label: 'My workout',  route: '/sessions/new', icon: ICONS.workout,                     index: '02' },
+    { label: 'Exercises',   route: '/exercises',  icon: ICONS.exercises,                     index: '03' },
+    { label: 'Routines',    route: '/routines',   icon: ICONS.routines,                      index: '04' },
+    { label: 'Progress',    route: '/progress',   icon: ICONS.progress,                      index: '05' },
+    { label: 'Sessions',    route: '/sessions',   icon: ICONS.sessions,                      index: '06' },
+    { label: 'Users',       route: '/users',      icon: ICONS.users,       adminOnly: true,  index: '07' },
+    { label: 'Assignments', route: '/assignments',icon: ICONS.assignments, adminOnly: true,  index: '08' },
   ];
 
-  protected readonly primaryItems = computed(() => {
+  protected readonly navItems = computed(() => {
     const role = this.auth.currentRole();
-    if (role === 'admin') return this.allNavItems.filter(i => ['/admin', '/exercises', '/routines', '/sessions'].includes(i.route));
-    return this.allNavItems.filter(i => ['/my', '/exercises', '/routines', '/sessions'].includes(i.route));
+    return this.allNavItems.filter(i => i.adminOnly ? role === 'admin' : i.route !== (role === 'admin' ? '/my' : '/admin'));
   });
 
-  protected readonly manageItems = computed(() => {
-    if (this.auth.currentRole() !== 'admin') return [];
-    return this.allNavItems.filter(i => i.adminOnly);
-  });
-
-  private readonly exactRoutes = new Set(['/admin', '/my']);
+  protected readonly initials = computed(() => (this.auth.currentRole() === 'admin' ? 'A' : 'M'));
+  protected readonly profileName = computed(() => (this.auth.currentRole() === 'admin' ? 'Administrator' : 'Member'));
+  protected readonly profileSub = () => 'Gopher Gains account';
 
   protected isActive(route: string): boolean {
-    if (this.exactRoutes.has(route)) return this.router.url === route;
+    if (route === '/admin' || route === '/my') return this.router.url === route;
     return this.router.url.startsWith(route);
   }
 
