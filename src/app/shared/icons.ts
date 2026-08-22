@@ -15,6 +15,7 @@ export const ICONS = {
   sessions: `<svg ${ICON_BASE}><circle cx="12" cy="12" r="8.5"/><polyline points="12,7 12,12 15.5,14"/></svg>`,
   assignments: `<svg ${ICON_BASE}><path d="M10 6.5 11.5 5a5 5 0 1 1 7.07 7.07l-1.5 1.5"/><path d="M14 17.5 12.5 19a5 5 0 1 1-7.07-7.07l1.5-1.5"/><line x1="9.5" y1="14.5" x2="14.5" y2="9.5"/></svg>`,
   chevronRight: `<svg ${ICON_BASE}><path d="m9 18 6-6-6-6"/></svg>`,
+  chevronDown: `<svg ${ICON_BASE}><path d="m18 9-6 6-6-6"/></svg>`,
   plus: `<svg ${ICON_BASE}><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
   arrowLeft: `<svg ${ICON_BASE}><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`,
   check: `<svg ${ICON_BASE}><path d="M20 6 9 17l-5-5"/></svg>`,

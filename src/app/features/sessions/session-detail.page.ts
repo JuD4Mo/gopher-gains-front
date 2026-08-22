@@ -1,9 +1,10 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
 import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { SessionService } from '../../services/session.service';
 import { ExerciseSetService } from '../../services/exercise-set.service';
 import { ExerciseService } from '../../services/exercise.service';
@@ -14,18 +15,45 @@ import type { Exercise } from '../../models/exercise.model';
 import { catchError, of } from 'rxjs';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
 import { ICONS } from '../../shared/icons';
+import { ExerciseSelectorFormComponent } from './exercise-selector-form.component';
+import { ExerciseBlockComponent } from './exercise-block.component';
 
-interface ExerciseWithSets extends Exercise { sets: ExerciseSet[]; }
+export interface ExerciseWithSets extends Exercise {
+  sets: ExerciseSet[];
+}
+
+export interface RoutineExerciseFromState {
+  routineId: number;
+  exerciseId: number;
+  stepNumber: number;
+  exerciseName: string;
+  muscleGroup: string;
+}
+
+interface SetRowData {
+  set: ExerciseSet;
+  isCurrent: boolean;
+  isEditing: boolean;
+}
 
 @Component({
   selector: 'app-session-detail',
   standalone: true,
-  imports: [FormsModule, LoadingSpinnerComponent, ErrorMessageComponent, SectionHeadingComponent, SafeHtmlPipe],
+  imports: [
+    FormsModule,
+    LoadingSpinnerComponent,
+    ErrorMessageComponent,
+    SectionHeadingComponent,
+    ConfirmDialogComponent,
+    SafeHtmlPipe,
+    ExerciseSelectorFormComponent,
+    ExerciseBlockComponent,
+  ],
   template: `
     <div class="page animate-fade-in">
       <app-section-heading
         [eyebrow]="introEyebrow()"
-        title="Make it count."
+        [title]="session()?.observations || 'Workout session'"
         action="Exit workout"
         (actionClick)="go('/sessions')"
       />
@@ -35,91 +63,72 @@ interface ExerciseWithSets extends Exercise { sets: ExerciseSet[]; }
       @else {
         <div class="workout-layout">
           <div class="workout-main">
-            <header class="workout-intro">
-              <div>
-                <p class="eyebrow">{{ introCounter() }}</p>
-                <h2>{{ session()!.observations || 'Workout session' }}</h2>
-                <p>{{ introSubtitle() }}</p>
+            <header class="workout-header">
+              <div class="header-left">
+                <p class="header-counter">{{ introCounter() }}</p>
+                <h1 class="header-title">WORKOUT SESSION</h1>
+                <p class="header-subtitle">{{ introSubtitle() }}</p>
               </div>
-              <div class="timer">
-                <small>ELAPSED</small>
-                <strong>{{ elapsedLabel() }}</strong>
+              <div class="header-timer">
+                <span class="timer-label">ELAPSED</span>
+                <span class="timer-value">{{ elapsedLabel() }}</span>
               </div>
             </header>
 
             @if (showAddForm()) {
-              <div class="p-5 space-y-4" style="border-bottom: 1px solid var(--color-border); background: var(--color-surface);">
-                <app-error-message [message]="setError()" />
-                <div>
-                  <p class="field-label">Exercise</p>
-                  <div class="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
-                    @for (ex of exercises(); track ex.id) {
-                      <button (click)="newSet.exerciseId = ex.id"
-                        [class.is-complete]="newSet.exerciseId === ex.id"
-                        class="check-button" style="width: 100%; height: auto; padding: 10px; text-align: left;"
-                        [style.border-color]="newSet.exerciseId === ex.id ? 'var(--color-accent)' : 'var(--color-border)'">
-                        <b style="font-weight: 600;">{{ ex.name }}</b>
-                        @if (ex.muscleGroup) { <small style="display:block; color: var(--color-muted); font-size: 10px;">{{ muscleLabel(ex.muscleGroup) }}</small> }
-                      </button>
-                    }
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2">
-                  <div>
-                    <label class="field-label">Weight (kg)</label>
-                    <input type="number" [(ngModel)]="newSet.weight" step="0.5" placeholder="0" class="input font-mono" />
-                  </div>
-                  <div>
-                    <label class="field-label">Reps</label>
-                    <input type="number" [(ngModel)]="newSet.repetitions" placeholder="0" class="input font-mono" />
-                  </div>
-                  <div>
-                    <label class="field-label">RIR</label>
-                    <input type="number" [(ngModel)]="newSet.rir" min="0" max="10" placeholder="3" class="input font-mono" />
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-2">
-                  <button (click)="addSet()" class="btn-primary text-xs px-3 py-2">Add set</button>
-                  <button (click)="showAddForm.set(false)" class="btn-ghost text-xs px-3 py-2">Cancel</button>
-                </div>
-              </div>
+              <app-exercise-selector-form
+                [exercises]="exercisesForSelector()"
+                [routineExercises]="routineExercises()"
+                [error]="setError()"
+                (exerciseSelected)="onExerciseSelected($event)"
+                (submit)="addSet($event)"
+                (cancel)="showAddForm.set(false)"
+              />
             }
 
-            @if (exercisesWithSets().length === 0) {
-              <div class="flex flex-col items-center text-center py-16 px-6 gap-2">
-                <p class="text-sm font-medium" style="color: var(--color-text);">No sets logged yet</p>
-                <p class="text-[13px]" style="color: var(--color-muted);">Add your first exercise set below.</p>
+            @if (exercisesWithSets().length === 0 && !showAddForm()) {
+              <div class="empty-state">
+                <p class="empty-title">No exercises logged yet</p>
+                <p class="empty-hint">Add your first exercise to begin tracking.</p>
+                <button class="btn-primary" (click)="showAddForm.set(true)">
+                  <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.plus | safeHtml" aria-hidden="true"></span>
+                  Add exercise
+                </button>
               </div>
             } @else {
               @for (ex of exercisesWithSets(); track ex.id; let i = $index) {
-                <div class="exercise-row" [class.is-complete]="ex.sets.length > 0">
-                  <span class="check-button" aria-hidden="true">
-                    @if (ex.sets.length > 0) {
-                      <span class="w-[13px] h-[13px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.check | safeHtml"></span>
-                    } @else {
-                      {{ i + 1 }}
-                    }
-                  </span>
-                  <span class="exercise-name">
-                    <b>{{ ex.name }}</b>
-                    <small>{{ muscleLabel(ex.muscleGroup) }}</small>
-                  </span>
-                  <span class="set-summary"><span>SETS</span><b>{{ ex.sets.length }}</b></span>
-                  <span class="set-summary"><span>REPS</span><b>{{ lastReps(ex) }}</b></span>
-                  <span class="set-summary weight"><span>LOAD</span><b>{{ lastWeight(ex) }} kg</b></span>
-                  <button class="icon-button" aria-label="Edit exercise" (click)="editExercise(ex)">
-                    <span class="w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.more | safeHtml" aria-hidden="true"></span>
-                  </button>
-                </div>
+                <app-exercise-block
+                  [exercise]="ex"
+                  [index]="i"
+                  [expanded]="expandedExerciseIds().has(ex.id)"
+                  [isCurrentExercise]="currentExerciseId() === ex.id"
+                  [icons]="icons"
+                  [editingSetId]="editingSetId()"
+                  [editingWeight]="editingSetData()?.weight ?? 0"
+                  [editingReps]="editingSetData()?.repetitions ?? 0"
+                  [editingRir]="editingSetData()?.rir ?? null"
+                  (toggleExpand)="toggleExpand(ex)"
+                  (deleteExercise)="confirmDeleteExercise(ex)"
+                  (addSet)="startAddSet(ex)"
+                  (editSet)="startEditSet(ex, $event)"
+                  (saveEdit)="saveEditedSet(ex, $event)"
+                  (cancelEdit)="cancelEditSet(ex)"
+                  (deleteSet)="confirmDeleteSet($event)"
+                />
               }
             }
 
-            @if (session()!.status === 'in_progress') {
-              <button class="add-exercise" (click)="showAddForm.set(true)">
+            @if (session()!.status === 'in_progress' && exercisesWithSets().length > 0) {
+              <button class="add-exercise-btn" (click)="showAddForm.set(true)">
                 <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.plus | safeHtml" aria-hidden="true"></span>
                 Add exercise
+              </button>
+            }
+
+            @if (session()!.status === 'in_progress' && exercisesWithSets().length === 0 && !showAddForm()) {
+              <button class="add-exercise-btn first-exercise" (click)="showAddForm.set(true)">
+                <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.plus | safeHtml" aria-hidden="true"></span>
+                Add first exercise
               </button>
             }
           </div>
@@ -152,6 +161,8 @@ interface ExerciseWithSets extends Exercise { sets: ExerciseSet[]; }
           </aside>
         </div>
       }
+
+      <app-confirm-dialog #confirmDialog />
     </div>
   `,
 })
@@ -163,6 +174,8 @@ export class SessionDetailPage implements OnInit, OnDestroy {
   private readonly exerciseService = inject(ExerciseService);
   private readonly toast = inject(ToastService);
 
+  @ViewChild(ConfirmDialogComponent) confirmDialog!: ConfirmDialogComponent;
+
   protected readonly icons = ICONS;
   protected readonly energyOptions = [1, 2, 3, 4, 5];
   protected readonly session = signal<WorkoutSession | null>(null);
@@ -173,16 +186,51 @@ export class SessionDetailPage implements OnInit, OnDestroy {
   protected readonly showAddForm = signal(false);
   protected readonly energy = signal(0);
   protected notes = '';
-  protected newSet = { exerciseId: 0, weight: 0, repetitions: 0, rir: 3 };
+  protected newSet = { exerciseId: 0, weight: 0, repetitions: 0, rir: null as number | null };
   private sessionId = 0;
   private allSessions: WorkoutSession[] = [];
   private now = Date.now();
   private timer?: ReturnType<typeof setInterval>;
 
+  protected readonly routineExercises = signal<RoutineExerciseFromState[]>([]);
+  private setToDelete: ExerciseSet | null = null;
+  private exerciseToDelete: ExerciseWithSets | null = null;
+  protected readonly expandedExerciseIds = signal<Set<number>>(new Set());
+  protected readonly currentExerciseId = signal<number | null>(null);
+  protected readonly editingSetId = signal<number | null>(null);
+  protected readonly editingSetData = signal<{ weight: number; repetitions: number; rir: number | null } | null>(null);
+
   protected readonly exercisesWithSets = computed<ExerciseWithSets[]>(() => {
     const exs = this.exercises();
     const sts = this.sets();
-    return exs.map((ex) => ({ ...ex, sets: sts.filter((s) => s.exerciseId === ex.id) })).filter((ex) => ex.sets.length > 0);
+    return exs
+      .map((ex) => ({
+        ...ex,
+        sets: sts
+          .filter((s) => s.exerciseId === ex.id)
+          .sort((a, b) => a.stepNumber - b.stepNumber),
+      }))
+      .filter((ex) => ex.sets.length > 0);
+  });
+
+  protected readonly exercisesForSelector = computed(() => {
+    const allExercises = this.exercises();
+    const routineExs = this.routineExercises();
+    if (routineExs.length === 0) return allExercises;
+
+    const routineExerciseIds = new Set(routineExs.map((re) => re.exerciseId));
+    const otherExercises = allExercises.filter((ex) => !routineExerciseIds.has(ex.id));
+
+    const routineExercisesWithDetails = routineExs
+      .map((re) => allExercises.find((ex) => ex.id === re.exerciseId))
+      .filter((ex): ex is Exercise => ex !== undefined)
+      .sort((a, b) => {
+        const ra = routineExs.find((re) => re.exerciseId === a.id);
+        const rb = routineExs.find((re) => re.exerciseId === b.id);
+        return (ra?.stepNumber ?? 0) - (rb?.stepNumber ?? 0);
+      });
+
+    return [...routineExercisesWithDetails, ...otherExercises];
   });
 
   protected readonly introEyebrow = computed(() => {
@@ -191,7 +239,7 @@ export class SessionDetailPage implements OnInit, OnDestroy {
     const d = new Date(s.startTime);
     if (isNaN(d.getTime())) return 'WORKOUT SESSION';
     const when = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-    return `${when} · ${s.observations || 'Workout session'}`;
+    return when;
   });
 
   protected readonly introCounter = computed(() => {
@@ -218,25 +266,6 @@ export class SessionDetailPage implements OnInit, OnDestroy {
 
   protected muscleLabel(g: string): string { return g ? g.charAt(0).toUpperCase() + g.slice(1) : '—'; }
 
-  protected lastSet(ex: ExerciseWithSets): ExerciseSet | undefined {
-    return ex.sets[ex.sets.length - 1];
-  }
-
-  protected lastReps(ex: ExerciseWithSets): string {
-    const last = this.lastSet(ex);
-    return last ? String(last.repetitions) : '—';
-  }
-
-  protected lastWeight(ex: ExerciseWithSets): string {
-    const last = this.lastSet(ex);
-    return last ? String(last.weight) : '—';
-  }
-
-  protected editExercise(ex: ExerciseWithSets): void {
-    this.newSet.exerciseId = ex.id;
-    this.showAddForm.set(true);
-  }
-
   protected elapsedLabel(): string {
     const s = this.session();
     if (!s?.startTime) return '00:00:00';
@@ -253,6 +282,13 @@ export class SessionDetailPage implements OnInit, OnDestroy {
     this.sessionId = Number(this.route.snapshot.paramMap.get('id'));
     if (!this.sessionId) return;
     this.timer = setInterval(() => { this.now = Date.now(); }, 1000);
+
+    const navigation = this.router.getCurrentNavigation();
+    const state = navigation?.extras?.state as { routineExercises?: RoutineExerciseFromState[] } | undefined;
+    if (state?.routineExercises) {
+      this.routineExercises.set(state.routineExercises);
+    }
+
     this.exerciseService.getAll({}).pipe(catchError(() => of(null))).subscribe({
       next: (res) => { if (res) this.exercises.set(res.data); },
     });
@@ -294,14 +330,152 @@ export class SessionDetailPage implements OnInit, OnDestroy {
     });
   }
 
-  protected addSet() {
-    if (!this.newSet.exerciseId) { this.setError.set('Please select an exercise'); return; }
+  protected onExerciseSelected(ex: Exercise): void {
+    this.newSet.exerciseId = ex.id;
+    this.newSet.rir = null;
+    this.newSet.weight = 0;
+    this.newSet.repetitions = 0;
+  }
+
+  protected addSet(data: { exerciseId: number; weight: number; repetitions: number; rir: number | null }) {
+    if (!data.exerciseId) { this.setError.set('Please select an exercise'); return; }
     this.setError.set(null);
-    const stepNumber = this.sets().filter((s) => s.exerciseId === this.newSet.exerciseId).length + 1;
-    this.exerciseSetService.create({ wsessionId: this.sessionId, ...this.newSet, stepNumber }).subscribe({
-      next: () => { this.showAddForm.set(false); this.newSet = { exerciseId: 0, weight: 0, repetitions: 0, rir: 3 }; this.loadSets(); },
+    const stepNumber = this.sets().filter((s) => s.exerciseId === data.exerciseId).length + 1;
+    this.exerciseSetService.create({
+      wsessionId: this.sessionId,
+      exerciseId: data.exerciseId,
+      weight: data.weight,
+      repetitions: data.repetitions,
+      rir: data.rir ?? undefined,
+      stepNumber,
+    }).subscribe({
+      next: () => {
+        this.showAddForm.set(false);
+        this.newSet = { exerciseId: 0, weight: 0, repetitions: 0, rir: null };
+        this.loadSets();
+      },
       error: (err) => this.setError.set(err.error?.message ?? err.message),
     });
+  }
+
+  protected toggleExpand(ex: ExerciseWithSets): void {
+    this.expandedExerciseIds.update((ids) => {
+      const newIds = new Set(ids);
+      if (newIds.has(ex.id)) {
+        newIds.delete(ex.id);
+      } else {
+        newIds.add(ex.id);
+      }
+      return newIds;
+    });
+  }
+
+  protected startAddSet(ex: ExerciseWithSets): void {
+    this.currentExerciseId.set(ex.id);
+    this.showAddForm.set(true);
+    this.newSet = { exerciseId: ex.id, weight: 0, repetitions: 0, rir: null };
+  }
+
+  protected startEditSet(ex: ExerciseWithSets, set: ExerciseSet): void {
+    this.currentExerciseId.set(ex.id);
+    this.editingSetId.set(set.id);
+    this.editingSetData.set({ weight: set.weight, repetitions: set.repetitions, rir: set.rir });
+  }
+
+  protected saveEditedSet(ex: ExerciseWithSets, data: { weight: number; repetitions: number; rir: number | null }) {
+    const setId = this.editingSetId();
+    if (!setId) return;
+    this.exerciseSetService.update(setId, {
+      weight: data.weight,
+      repetitions: data.repetitions,
+      rir: data.rir ?? undefined,
+    }).subscribe({
+      next: () => {
+        this.toast.show('Set updated');
+        this.cancelEditSet(ex);
+        this.loadSets();
+      },
+      error: (err) => {
+        this.setError.set(err.error?.message ?? err.message);
+        this.loadSets();
+      },
+    });
+  }
+
+  protected cancelEditSet(ex: ExerciseWithSets): void {
+    this.editingSetId.set(null);
+    this.editingSetData.set(null);
+    this.currentExerciseId.set(null);
+  }
+
+  protected confirmDeleteSet(set: ExerciseSet) {
+    this.setToDelete = set;
+    const ex = this.exercises().find((e) => e.id === set.exerciseId);
+    this.confirmDialog.open({
+      title: 'Delete set',
+      message: `Delete set #${set.stepNumber} of ${ex?.name ?? 'exercise'}?`,
+      confirmText: 'Delete',
+      onConfirm: () => this.deleteSetConfirmed(),
+    });
+  }
+
+  protected deleteSetConfirmed() {
+    if (!this.setToDelete) return;
+    this.exerciseSetService.delete(this.setToDelete.id).subscribe({
+      next: () => {
+        this.toast.show('Set deleted');
+        this.loadSets();
+        this.setToDelete = null;
+      },
+      error: (err) => {
+        this.setError.set(err.error?.message ?? err.message);
+        this.setToDelete = null;
+      },
+    });
+  }
+
+  protected confirmDeleteExercise(ex: ExerciseWithSets) {
+    this.exerciseToDelete = ex;
+    this.confirmDialog.open({
+      title: 'Delete exercise',
+      message: `Remove ${ex.name} and all its sets from this session?`,
+      confirmText: 'Delete',
+      onConfirm: () => this.deleteExerciseConfirmed(),
+    });
+  }
+
+  protected deleteExerciseConfirmed() {
+    if (!this.exerciseToDelete) return;
+    const exerciseId = this.exerciseToDelete.id;
+    const setsToDelete = this.sets().filter((s) => s.exerciseId === exerciseId);
+    let deletedCount = 0;
+    const totalToDelete = setsToDelete.length;
+
+    if (totalToDelete === 0) {
+      this.exerciseToDelete = null;
+      return;
+    }
+
+    const deleteNext = () => {
+      if (deletedCount >= totalToDelete) {
+        this.toast.show('Exercise removed');
+        this.loadSets();
+        this.exerciseToDelete = null;
+        return;
+      }
+      const set = setsToDelete[deletedCount];
+      this.exerciseSetService.delete(set.id).subscribe({
+        next: () => {
+          deletedCount++;
+          deleteNext();
+        },
+        error: (err) => {
+          this.setError.set(err.error?.message ?? err.message);
+          this.exerciseToDelete = null;
+        },
+      });
+    };
+    deleteNext();
   }
 
   protected finishSession() {

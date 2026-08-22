@@ -5,13 +5,22 @@ import { ErrorMessageComponent } from '../../shared/components/error-message.com
 import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
 import { RoutineSelectionModalComponent } from './routine-selection-modal.component';
 import { SessionService } from '../../services/session.service';
+import { RoutineExerciseService } from '../../services/routine-exercise.service';
+import { ExerciseService } from '../../services/exercise.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { UserService } from '../../services/user.service';
 import type { User } from '../../models/user.model';
 import type { Routine } from '../../models/routine.model';
+import type { RoutineExercise } from '../../models/routine-exercise.model';
+import type { Exercise } from '../../models/exercise.model';
 import { catchError, of } from 'rxjs';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
 import { ICONS } from '../../shared/icons';
+
+interface RoutineExerciseWithDetails extends RoutineExercise {
+  exerciseName: string;
+  muscleGroup: string;
+}
 
 @Component({
   selector: 'app-session-form',
@@ -42,6 +51,9 @@ import { ICONS } from '../../shared/icons';
               <div class="flex-1 min-w-0">
                 <p class="eyebrow-muted">Selected routine</p>
                 <p class="text-sm font-medium truncate" style="color: var(--color-accent);">{{ selectedRoutine()!.name }}</p>
+                @if (routineExercises().length > 0) {
+                  <p class="text-[11px] font-mono" style="color: var(--color-faint);">{{ routineExercises().length }} exercises · Ordered by step</p>
+                }
               </div>
               <button type="button" (click)="showRoutineModal.set(true)" class="btn-ghost text-xs px-2.5 py-1.5">Change</button>
             </div>
@@ -86,6 +98,8 @@ import { ICONS } from '../../shared/icons';
 export class SessionFormPage implements OnInit {
   private readonly router = inject(Router);
   private readonly sessionService = inject(SessionService);
+  private readonly routineExerciseService = inject(RoutineExerciseService);
+  private readonly exerciseService = inject(ExerciseService);
   private readonly userService = inject(UserService);
   private readonly toast = inject(ToastService);
 
@@ -95,6 +109,7 @@ export class SessionFormPage implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly showRoutineModal = signal(false);
   protected readonly selectedRoutine = signal<Routine | null>(null);
+  protected readonly routineExercises = signal<RoutineExerciseWithDetails[]>([]);
   protected userId = 0;
   protected observations = '';
 
@@ -108,13 +123,53 @@ export class SessionFormPage implements OnInit {
     if (!routine) { this.showRoutineModal.set(false); return; }
     this.selectedRoutine.set(routine);
     this.showRoutineModal.set(false);
+    this.loadRoutineExercises(routine.id);
+  }
+
+  private loadRoutineExercises(routineId: number) {
+    this.routineExerciseService.getByRoutine(routineId).subscribe({
+      next: (res) => {
+        const routineExercises = res.data ?? [];
+        if (routineExercises.length === 0) {
+          this.routineExercises.set([]);
+          return;
+        }
+        const exerciseIds = routineExercises.map((re) => re.exerciseId);
+        this.exerciseService.getAll({}).subscribe({
+          next: (exRes) => {
+            const exercises = exRes.data ?? [];
+            const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
+            const withDetails: RoutineExerciseWithDetails[] = routineExercises
+              .map((re) => ({
+                ...re,
+                exerciseName: exerciseMap.get(re.exerciseId)?.name ?? 'Unknown',
+                muscleGroup: exerciseMap.get(re.exerciseId)?.muscleGroup ?? '',
+              }))
+              .sort((a, b) => a.stepNumber - b.stepNumber);
+            this.routineExercises.set(withDetails);
+          },
+        });
+      },
+    });
   }
 
   protected onSubmit() {
     if (!this.userId) { this.error.set('Please select a user'); return; }
     this.submitting.set(true); this.error.set(null);
-    this.sessionService.create({ userId: this.userId, observations: this.observations || undefined }).subscribe({
-      next: (res) => { this.toast.show('Session started'); this.router.navigate(['/sessions', res.data.id]); },
+    const routineId = this.selectedRoutine()?.id;
+    this.sessionService.create({
+      userId: this.userId,
+      observations: this.observations || undefined,
+    }).subscribe({
+      next: (res) => {
+        this.toast.show('Session started');
+        const sessionId = res.data.id;
+        if (routineId && this.routineExercises().length > 0) {
+          this.router.navigate(['/sessions', sessionId], { state: { routineExercises: this.routineExercises() } });
+        } else {
+          this.router.navigate(['/sessions', sessionId]);
+        }
+      },
       error: (err) => { this.error.set(err.error?.message ?? err.message); this.submitting.set(false); },
     });
   }

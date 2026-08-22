@@ -2,6 +2,7 @@ export interface ExerciseSet {
   id: number;
   wsessionId: number;
   exerciseId: number;
+  stepNumber: number;
   weight: number;
   repetitions: number;
   rir: number;

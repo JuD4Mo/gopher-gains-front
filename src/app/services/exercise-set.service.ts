@@ -30,4 +30,8 @@ export class ExerciseSetService {
   update(id: number, dto: UpdateExerciseSetDto) {
     return this.http.patch<ApiResponse<ExerciseSet>>(`${this.baseUrl}/update/${id}`, dto);
   }
+
+  delete(id: number) {
+    return this.http.delete<ApiResponse<void>>(`${this.baseUrl}/delete/${id}`);
+  }
 }

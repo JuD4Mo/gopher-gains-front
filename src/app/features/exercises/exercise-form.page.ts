@@ -27,7 +27,7 @@ import { ICONS } from '../../shared/icons';
         <p class="eyebrow">01 / IDENTITY</p>
         <label>
           Exercise name
-          <input id="name" [(ngModel)]="form.name" name="name" required placeholder="e.g. Bench press" />
+          <input id="name" [(ngModel)]="form.name" name="name" required maxlength="50" placeholder="e.g. Bench press" />
         </label>
 
         <p class="eyebrow">02 / CLASSIFICATION</p>
@@ -85,11 +85,19 @@ export class ExerciseFormPage implements OnInit {
 
   protected onSubmit() {
     if (!this.form.name || !this.form.description || !this.form.executionTip || !this.form.muscleGroup) { this.error.set('All fields are required'); return; }
+    if (this.form.name.length > 50) { this.error.set('Name must not exceed 50 characters'); return; }
+    if (this.form.executionTip.length < 1) { this.error.set('Execution tip is required'); return; }
     this.submitting.set(true); this.error.set(null);
     const request = this.isEdit() ? this.exerciseService.update(this.editId!, this.form as UpdateExerciseDto) : this.exerciseService.create(this.form);
     request.subscribe({
       next: () => { this.toast.show(this.isEdit() ? 'Exercise updated' : 'Exercise created'); this.router.navigate(['/exercises']); },
-      error: (err) => { this.error.set(err.error?.message ?? err.message ?? 'Failed to save exercise'); this.submitting.set(false); },
+      error: (err) => { 
+        const msg = err.error?.errors?.[0]?.error 
+          ? `${err.error.errors[0].field}: ${err.error.errors[0].error}`
+          : err.error?.message ?? err.message ?? 'Failed to save exercise';
+        this.error.set(msg); 
+        this.submitting.set(false); 
+      },
     });
   }
 }

@@ -30,4 +30,8 @@ export class SessionService {
   update(id: number, dto: UpdateWorkoutSessionDto) {
     return this.http.patch<ApiResponse<WorkoutSession>>(`${this.baseUrl}/update/${id}`, dto);
   }
+
+  delete(id: number) {
+    return this.http.delete<ApiResponse<void>>(`${this.baseUrl}/delete/${id}`);
+  }
 }
