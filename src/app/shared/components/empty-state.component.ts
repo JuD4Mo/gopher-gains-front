@@ -11,11 +11,13 @@ import { MascotComponent } from './mascot.component';
       @if (useMascot()) {
         <app-mascot variant="thinking" size="lg" alt="No content yet" />
       } @else if (icon()) {
-        <div class="w-12 h-12 rounded-xl flex items-center justify-center [&>svg]:w-6 [&>svg]:h-6" style="background-color: var(--color-accent-dim); color: var(--color-accent);" [innerHTML]="icon() | safeHtml" aria-hidden="true"></div>
+        <div class="w-12 h-12 flex items-center justify-center [&>svg]:w-5 [&>svg]:h-5 border"
+          style="background-color: var(--color-card); border-color: var(--color-border); color: var(--color-accent);"
+          [innerHTML]="icon() | safeHtml" aria-hidden="true"></div>
       }
       <div>
-        <h3 class="text-sm font-semibold font-display" style="color: var(--color-text);">{{ title() }}</h3>
-        <p class="text-sm mt-1 max-w-xs" style="color: var(--color-muted);">{{ message() }}</p>
+        <h3 class="font-display font-semibold leading-none" style="color: var(--color-text);">{{ title() }}</h3>
+        <p class="text-sm mt-1.5 max-w-xs" style="color: var(--color-muted);">{{ message() }}</p>
       </div>
     </div>
   `,

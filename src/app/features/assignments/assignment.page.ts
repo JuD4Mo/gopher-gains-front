@@ -1,9 +1,8 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, DestroyRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
-import { CardComponent } from '../../shared/components/card.component';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { MascotComponent } from '../../shared/components/mascot.component';
+import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
 import { UserRoutineService } from '../../services/user-routine.service';
 import { UserService } from '../../services/user.service';
 import { RoutineService } from '../../services/routine.service';
@@ -12,80 +11,65 @@ import type { User } from '../../models/user.model';
 import type { Routine } from '../../models/routine.model';
 import type { UserRoutine } from '../../models/user-routine.model';
 import { catchError, of } from 'rxjs';
-import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-assignment',
   standalone: true,
-  imports: [FormsModule, DatePipe, CardComponent, ErrorMessageComponent, MascotComponent],
+  imports: [FormsModule, ErrorMessageComponent, SectionHeadingComponent],
   template: `
-    <div class="p-5 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
-      <div>
-        <h2 class="text-xl font-bold font-display" style="color: var(--color-text);">Assignments</h2>
-        <p class="text-sm font-mono mt-1" style="color: var(--color-muted);">Assign routines to users</p>
-      </div>
+    <div class="page animate-fade-in">
+      <app-section-heading eyebrow="ADMIN / RELATIONSHIPS / ACTIVE" title="Assignments." />
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <app-card>
-          <div class="p-5">
-            <h3 class="text-base font-semibold font-display mb-4" style="color: var(--color-text);">Assign Routine</h3>
-            <app-error-message [message]="error()" />
+      <div class="content-grid">
+        <section class="assignment-grid" style="grid-column: span 2;">
+          @if (assignments().length === 0) {
+            <div class="panel">
+              <span class="index-num">00</span>
+              <p class="eyebrow">NO ACTIVE ASSIGNMENTS</p>
+              <h2>Start assigning.</h2>
+              <small class="mono">Link a user to a routine from the panel on the right.</small>
+            </div>
+          } @else {
+            @for (a of assignments(); track a.userId + '-' + a.routineId; let i = $index) {
+              <div class="panel">
+                <span class="index-num">{{ pad(i + 1) }}</span>
+                <p class="eyebrow">USER</p>
+                <h2>{{ userNames()[a.userId] ?? 'User #' + a.userId }}</h2>
+                <div class="assignment-arrow">&#8595;</div>
+                <p class="eyebrow">ROUTINE</p>
+                <strong class="assignment-routine">{{ routineNames()[a.routineId] ?? 'Routine #' + a.routineId }}</strong>
+                <small class="mono">ACTIVE</small>
+              </div>
+            }
+          }
+        </section>
 
-            <div class="space-y-3">
-              <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">User</label>
-                <select [(ngModel)]="selectedUserId" class="w-full px-3 py-2 text-sm border border-border rounded-lg transition-all outline-none" style="background-color: var(--color-surface); color: var(--color-text);">
-                  <option value="0" disabled>Select user</option>
-                  @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }}</option> }
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Routine</label>
-                <select [(ngModel)]="selectedRoutineId" class="w-full px-3 py-2 text-sm border border-border rounded-lg transition-all outline-none" style="background-color: var(--color-surface); color: var(--color-text);">
-                  <option value="0" disabled>Select routine</option>
-                  @for (r of routines(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> }
-                </select>
-              </div>
-              <button (click)="assign()" [disabled]="submitting()" class="btn-primary w-full">{{ submitting() ? 'Assigning...' : 'Assign' }}</button>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">ASSIGN</p>
+              <h2>Assign routine</h2>
             </div>
           </div>
-        </app-card>
+          <div class="p-6 grid gap-4">
+            <app-error-message [message]="error()" />
 
-        <div class="lg:col-span-2">
-          <app-card>
-            <div class="p-5">
-              <h3 class="text-base font-semibold font-display mb-4" style="color: var(--color-text);">Current Assignments</h3>
-
-              @if (assignments().length === 0) {
-                <div class="flex flex-col items-center py-12 gap-3">
-                  <app-mascot variant="thinking" size="lg" alt="No assignments" />
-                  <p class="text-sm font-semibold font-display" style="color: var(--color-text);">No assignments yet</p>
-                  <p class="text-xs" style="color: var(--color-muted);">Assign a routine to a user to get started.</p>
-                </div>
-              } @else {
-                <div class="overflow-x-auto -mx-5">
-                  <table class="w-full text-sm">
-                    <thead>
-                      <tr class="border-b border-border">
-                        <th class="text-left py-3 px-5 font-semibold text-xs uppercase tracking-wider" style="color: var(--color-muted);">User</th>
-                        <th class="text-left py-3 px-5 font-semibold text-xs uppercase tracking-wider" style="color: var(--color-muted);">Routine</th>
-                        <th class="text-left py-3 px-5 font-semibold text-xs uppercase tracking-wider" style="color: var(--color-muted);">Assigned At</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (a of assignments(); track a.userId + '-' + a.routineId) {
-                        <tr class="border-b border-border/50 hover:bg-[var(--color-card-hover)] transition-colors">
-                          <td class="py-3 px-5" style="color: var(--color-text);">{{ userNames()[a.userId] ?? 'User #' + a.userId }}</td>
-                          <td class="py-3 px-5" style="color: var(--color-text);">{{ routineNames()[a.routineId] ?? 'Routine #' + a.routineId }}</td>
-                          <td class="py-3 px-5" style="color: var(--color-muted);">{{ a.assignedAt | date:'medium' }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              }
+            <div class="form-row">
+              <label class="field-label" for="assign-user">User</label>
+              <select id="assign-user" [(ngModel)]="selectedUserId" class="input">
+                <option value="0" disabled>Select user</option>
+                @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }}</option> }
+              </select>
             </div>
-          </app-card>
+            <div class="form-row">
+              <label class="field-label" for="assign-routine">Routine</label>
+              <select id="assign-routine" [(ngModel)]="selectedRoutineId" class="input">
+                <option value="0" disabled>Select routine</option>
+                @for (r of routines(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> }
+              </select>
+            </div>
+            <button (click)="assign()" [disabled]="submitting()" class="btn-primary w-full mt-1">{{ submitting() ? 'Assigning...' : 'Assign' }}</button>
+          </div>
         </div>
       </div>
     </div>
@@ -96,8 +80,8 @@ export class AssignmentPage implements OnInit {
   private readonly userService = inject(UserService);
   private readonly routineService = inject(RoutineService);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly icons = ICONS;
   protected readonly users = signal<User[]>([]);
   protected readonly routines = signal<Routine[]>([]);
   protected readonly assignments = signal<UserRoutine[]>([]);
@@ -109,22 +93,28 @@ export class AssignmentPage implements OnInit {
   protected selectedUserId = 0;
   protected selectedRoutineId = 0;
 
-  ngOnInit() { this.loadUsers(); this.loadRoutines(); }
+  protected pad(n: number): string { return String(n).padStart(2, '0'); }
+
+  ngOnInit() {
+    this.loadUsers();
+    this.loadRoutines();
+    this.loadAssignments();
+  }
 
   private loadUsers() {
-    this.userService.getAll({ limit: 100 }).pipe(catchError(() => of(null))).subscribe({
+    this.userService.getAll({ limit: 100 }).pipe(takeUntilDestroyed(this.destroyRef), catchError(() => of(null))).subscribe({
       next: (res) => { if (res) { this.users.set(res.data); const n: Record<number, string> = {}; for (const u of res.data) n[u.id] = `${u.name} ${u.lastName}`; this.userNames.set(n); } },
     });
   }
 
   private loadRoutines() {
-    this.routineService.getAll({ limit: 100 }).pipe(catchError(() => of(null))).subscribe({
+    this.routineService.getAll({ limit: 100 }).pipe(takeUntilDestroyed(this.destroyRef), catchError(() => of(null))).subscribe({
       next: (res) => { if (res) { this.routines.set(res.data); const n: Record<number, string> = {}; for (const r of res.data) n[r.id] = r.name; this.routineNames.set(n); } },
     });
   }
 
   private loadAssignments(userId?: number) {
-    this.userRoutineService.getByUser(userId ?? this.selectedUserId).subscribe({ next: (res) => this.assignments.set(res.data), error: () => {} });
+    this.userRoutineService.getByUser(userId ?? this.selectedUserId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (res) => this.assignments.set(res.data), error: () => {} });
   }
 
   protected assign() {

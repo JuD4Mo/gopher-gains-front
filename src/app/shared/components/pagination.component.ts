@@ -14,7 +14,7 @@ import type { PaginationMeta } from '../../models/api-response.model';
           <button
             (click)="pageChange.emit(m.page - 1)"
             [disabled]="m.page <= 1"
-            class="btn-ghost px-3 py-1.5 text-xs rounded-lg disabled:opacity-30"
+            class="btn-ghost px-3 py-1.5 text-xs  disabled:opacity-30"
             aria-label="Previous page"
           >
             Prev
@@ -25,7 +25,7 @@ import type { PaginationMeta } from '../../models/api-response.model';
             } @else {
               <button
                 (click)="pageChange.emit(p)"
-                class="px-3 py-1.5 text-xs rounded-lg transition-all min-w-8 font-mono"
+                class="px-3 py-1.5 text-xs  transition-all min-w-8 font-mono"
                 [style.background-color]="p === m.page ? 'var(--color-accent)' : 'transparent'"
                 [style.color]="p === m.page ? 'white' : 'var(--color-muted)'"
                 [style.border]="p === m.page ? 'none' : '1px solid var(--color-border)'"
@@ -38,7 +38,7 @@ import type { PaginationMeta } from '../../models/api-response.model';
           <button
             (click)="pageChange.emit(m.page + 1)"
             [disabled]="m.page >= m.pageCount"
-            class="btn-ghost px-3 py-1.5 text-xs rounded-lg disabled:opacity-30"
+            class="btn-ghost px-3 py-1.5 text-xs  disabled:opacity-30"
             aria-label="Next page"
           >
             Next

@@ -5,7 +5,8 @@ import { Component, input } from '@angular/core';
   standalone: true,
   template: `
     @if (message()) {
-      <div class="bg-danger/5 border border-danger/20 text-danger px-4 py-3 rounded-lg text-sm">
+      <div class="rounded-none text-sm px-4 py-3 border" role="alert"
+        style="background-color: var(--color-danger-dim); border-color: color-mix(in srgb, var(--color-danger) 30%, transparent); color: var(--color-danger);">
         {{ message() }}
       </div>
     }

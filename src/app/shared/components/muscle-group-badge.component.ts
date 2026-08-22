@@ -1,32 +1,26 @@
-import { Component, input } from '@angular/core';
+import { Component, input, computed } from '@angular/core';
 import type { MuscleGroup } from '../../models/api-response.model';
 
-// Dark-mode friendly colors using CSS vars fallback
-const MUSCLE_STYLES: Record<MuscleGroup, { bg: string; color: string }> = {
-  chest: { bg: 'rgba(255,123,123,0.12)', color: '#FF7B7B' },
-  back:  { bg: 'rgba(183,148,244,0.14)', color: '#B794F4' },
-  legs:  { bg: 'rgba(0,172,215,0.14)',   color: '#63D4F5' },
-  arms:  { bg: 'rgba(246,201,14,0.14)',  color: '#F6C90E' },
-  delts: { bg: 'rgba(86,211,100,0.14)',  color: '#56D364' },
-  abs:   { bg: 'rgba(0,172,215,0.10)',   color: '#00ACD7' },
+const MUSCLE_VAR: Record<MuscleGroup, string> = {
+  chest: 'var(--muscle-chest)',
+  back:  'var(--muscle-back)',
+  legs:  'var(--muscle-legs)',
+  arms:  'var(--muscle-arms)',
+  delts: 'var(--muscle-delts)',
+  abs:   'var(--muscle-abs)',
 };
-
-const FALLBACK = { bg: 'rgba(125,143,168,0.14)', color: '#7D8FA8' };
 
 @Component({
   selector: 'app-muscle-group-badge',
   standalone: true,
   template: `
-    <span
-      class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold capitalize font-mono tracking-wide"
-      [style.background-color]="styles().bg"
-      [style.color]="styles().color"
-    >
-      {{ group() }}
+    <span class="tag">
+      <span class="w-1.5 h-1.5 rounded-[1px] flex-shrink-0" [style.background-color]="dotColor()" aria-hidden="true"></span>
+      <span class="uppercase">{{ group() }}</span>
     </span>
   `,
 })
 export class MuscleGroupBadgeComponent {
   readonly group = input.required<MuscleGroup>();
-  protected readonly styles = () => MUSCLE_STYLES[this.group()] ?? FALLBACK;
+  protected readonly dotColor = computed(() => MUSCLE_VAR[this.group()] ?? 'var(--muscle-muted)');
 }

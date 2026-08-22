@@ -2,68 +2,58 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
+import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
 import { RoutineService } from '../../services/routine.service';
 import { ToastService } from '../../shared/services/toast.service';
 import type { CreateRoutineDto, UpdateRoutineDto } from '../../models/routine.model';
 import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { MascotComponent } from '../../shared/components/mascot.component';
 import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-routine-form',
   standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, SafeHtmlPipe, MascotComponent],
+  imports: [RouterLink, FormsModule, ErrorMessageComponent, SectionHeadingComponent, SafeHtmlPipe],
   template: `
-    <div class="p-5 lg:p-8 max-w-2xl mx-auto space-y-5 animate-fade-in">
-      <a routerLink="/routines" class="inline-flex items-center gap-1.5 text-[13px] font-medium w-fit transition-colors hover:text-[var(--color-text)]" style="color: var(--color-muted);">
-        <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowLeft | safeHtml"></span>
-        Back to routines
-      </a>
+    <div class="page narrow animate-fade-in">
+      <app-section-heading
+        [eyebrow]="isEdit() ? 'ROUTINE / EDIT' : 'ROUTINE / CREATE'"
+        [title]="isEdit() ? 'Update the structure.' : 'Compose a routine.'"
+      />
 
-      <div class="panel">
-        <div class="flex items-center gap-4 px-6 py-5" style="border-bottom: 1px solid var(--color-border);">
-          <app-mascot variant="clipboard" size="sm" alt="" />
-          <div>
-            <p class="eyebrow-muted mb-1">{{ isEdit() ? 'Edit routine' : 'New routine' }}</p>
-            <h1 class="text-lg font-bold font-display tracking-tightest leading-none">{{ isEdit() ? 'Update the structure' : 'Compose a routine' }}</h1>
-          </div>
+      <div class="panel worksheet">
+        <app-error-message [message]="error()" />
+
+        <p class="eyebrow">01 / IDENTITY</p>
+        <label>
+          Name
+          <input id="name" [(ngModel)]="form.name" name="name" required placeholder="e.g. Push Day A" />
+        </label>
+        <label>
+          Description
+          <textarea id="description" [(ngModel)]="form.description" name="description" required rows="2" placeholder="Describe the routine..."></textarea>
+        </label>
+
+        <p class="eyebrow">02 / STRUCTURE</p>
+        <label>
+          Frequency (x / week)
+          <input id="frequency" type="number" [(ngModel)]="form.frequency" name="frequency" min="1" max="7" />
+        </label>
+        <label>
+          Type
+          <select id="type" [(ngModel)]="form.type" name="type">
+            <option value="default">Default</option>
+            <option value="customized">Customized</option>
+          </select>
+        </label>
+
+        <p class="eyebrow">03 / SAVE</p>
+        <div class="form-actions">
+          <button type="submit" [disabled]="submitting()" class="button primary" (click)="onSubmit()">
+            {{ submitting() ? 'Saving...' : isEdit() ? 'Update routine' : 'Create routine' }}
+            <span class="w-[15px] h-[15px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowUpRight | safeHtml" aria-hidden="true"></span>
+          </button>
+          <a routerLink="/routines" class="button">Cancel</a>
         </div>
-
-        <form (ngSubmit)="onSubmit()" class="p-6 space-y-5">
-          <app-error-message [message]="error()" />
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Name</label>
-            <input [(ngModel)]="form.name" name="name" required placeholder="e.g. Push Day A" class="input" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Description</label>
-            <textarea [(ngModel)]="form.description" name="description" required rows="3" placeholder="Describe the routine..." class="input resize-none"></textarea>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Frequency (times/week)</label>
-              <input type="number" [(ngModel)]="form.frequency" name="frequency" min="1" max="7" class="input font-mono" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--color-muted);">Type</label>
-              <select [(ngModel)]="form.type" name="type" class="input">
-                <option value="default">Default</option>
-                <option value="customized">Customized</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-3 pt-2" style="border-top: 1px solid var(--color-border);">
-            <button type="submit" [disabled]="submitting()" class="btn-primary">
-              @if (submitting()) { <span class="w-4 h-4 rounded-full animate-spin border-2 border-white/30 border-t-white"></span> }
-              {{ submitting() ? 'Saving...' : isEdit() ? 'Update Routine' : 'Create Routine' }}
-            </button>
-            <a routerLink="/routines" class="btn-secondary">Cancel</a>
-          </div>
-        </form>
       </div>
     </div>
   `,

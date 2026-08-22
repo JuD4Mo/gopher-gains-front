@@ -14,7 +14,7 @@ import { Component, input } from '@angular/core';
         style="border: 2px solid var(--color-border); border-top-color: var(--color-accent);"
         [style.border-width]="size() === 'lg' ? '3px' : '2px'"
       ></div>
-      <span class="text-xs font-mono" style="color: var(--color-muted);">Loading...</span>
+      <span class="text-[10px] font-mono uppercase tracking-[0.14em]" style="color: var(--color-muted);">Loading&hellip;</span>
     </div>
   `,
 })

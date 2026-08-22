@@ -1,101 +1,113 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { Component, inject, signal, OnInit, DestroyRef } from '@angular/core';
+import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { ErrorMessageComponent } from '../../shared/components/error-message.component';
+import { SearchFieldComponent } from '../../shared/components/search-field.component';
+import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
+import { IndexListComponent, type IndexEntry } from '../../shared/components/index-list.component';
 import { UserService } from '../../services/user.service';
 import type { User } from '../../models/user.model';
 import type { PaginationMeta } from '../../models/api-response.model';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-user-list',
   standalone: true,
-  imports: [RouterLink, FormsModule, LoadingSpinnerComponent, EmptyStateComponent, PaginationComponent, ErrorMessageComponent, SafeHtmlPipe],
+  imports: [
+    LoadingSpinnerComponent, EmptyStateComponent, PaginationComponent,
+    ErrorMessageComponent, SearchFieldComponent, SectionHeadingComponent, IndexListComponent,
+  ],
   template: `
-    <div class="p-5 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-xl font-bold font-display" style="color: var(--color-text);">Users</h2>
-          <p class="text-sm font-mono mt-1" style="color: var(--color-muted);">Registered members</p>
-        </div>
-        <a routerLink="/users/new" class="btn-primary">
-          <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.plus | safeHtml"></span>
-          New User
-        </a>
+    <div class="page animate-fade-in">
+      <app-section-heading
+        [eyebrow]="'MEMBERS · ' + totalCount() + ' TOTAL'"
+        title="Users"
+        action="New user"
+        (actionClick)="go('/users/new')"
+      />
+
+      <div class="toolbar">
+        <app-search-field [query]="nameFilter" placeholder="Search users" (queryChange)="onSearch($event)" />
       </div>
 
-      <div class="card">
-        <div class="p-5" style="border-bottom: 1px solid var(--color-border);">
-          <div class="relative max-w-xs">
-            <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none [&>svg]:w-4 [&>svg]:h-4" style="color: var(--color-muted);" [innerHTML]="icons.search | safeHtml"></div>
-            <input [(ngModel)]="nameFilter" (input)="onFilterChange()" placeholder="Search users..." class="input pl-9" />
-          </div>
+      @if (loading()) { <app-loading-spinner /> }
+      @else if (error()) { <app-error-message [message]="error()" /> }
+      @else if (users().length === 0) {
+        <div class="panel">
+          <app-empty-state [icon]="emptyBoxIcon" title="No users yet" message="Register your first user." />
         </div>
-
-        @if (loading()) { <app-loading-spinner /> }
-        @else if (error()) { <app-error-message [message]="error()" /> }
-        @else if (users().length === 0) { <app-empty-state [icon]="icons.emptyBox" title="No users yet" message="Register your first user." /> }
-        @else {
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-              <thead>
-                <tr>
-                  <th class="table-header-cell">Name</th>
-                  <th class="table-header-cell hidden sm:table-cell">Email</th>
-                  <th class="table-header-cell text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (u of users(); track u.id) {
-                  <tr class="table-row">
-                    <td class="table-cell">
-                      <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-mono flex-shrink-0" style="background-color: var(--color-accent-dim); color: var(--color-accent);">{{ u.name.charAt(0).toUpperCase() }}{{ u.lastName.charAt(0).toUpperCase() }}</div>
-                        <span class="font-medium">{{ u.name }} {{ u.lastName }}</span>
-                      </div>
-                    </td>
-                    <td class="table-cell hidden sm:table-cell font-mono" style="color: var(--color-muted);">{{ u.email }}</td>
-                    <td class="table-cell text-right">
-                      <a [routerLink]="['/users', u.id]" class="btn-ghost text-xs px-2.5 py-1.5" [attr.aria-label]="'Edit ' + u.name + ' ' + u.lastName">
-                        <span class="w-3.5 h-3.5 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.edit | safeHtml"></span>
-                        Edit
-                      </a>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <div class="px-5 pb-5">
-            <app-pagination [meta]="pagination()" (pageChange)="onPageChange($event)" />
-          </div>
-        }
-      </div>
+      } @else {
+        <app-index-list
+          title="Technical roster"
+          [entries]="entries()"
+          [countLabel]="totalCount() + ' TOTAL'"
+          (itemClick)="onSelect($event)"
+        />
+        <div class="pt-5">
+          <app-pagination [meta]="pagination()" (pageChange)="onPageChange($event)" />
+        </div>
+      }
     </div>
   `,
 })
 export class UserListPage implements OnInit {
   private readonly userService = inject(UserService);
-  protected readonly icons = ICONS;
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
   protected readonly users = signal<User[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly pagination = signal<PaginationMeta>({ page: 1, perPage: 10, pageCount: 0, totalCount: 0 });
+  protected readonly totalCount = signal(0);
+
+  protected readonly emptyBoxIcon = `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><polyline points="3 7 12 11 21 7"/><line x1="12" y1="11" x2="12" y2="21"/>
+    </svg>`;
+
   protected nameFilter = '';
   private currentPage = 1;
 
+  protected entries = signal<IndexEntry[]>([]);
+
+  protected go(url: string): void { this.router.navigateByUrl(url); }
+
   ngOnInit() { this.load(); }
+
   private load() {
     this.loading.set(true); this.error.set(null);
-    this.userService.getAll({ name: this.nameFilter || undefined, page: this.currentPage }).subscribe({
-      next: (res) => { this.users.set(res.data); if (res.meta) this.pagination.set(res.meta); this.loading.set(false); },
-      error: (err) => { this.error.set(err.error?.message ?? err.message); this.loading.set(false); },
-    });
+    this.userService.getAll({ name: this.nameFilter || undefined, page: this.currentPage })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (res) => {
+          this.users.set(res.data);
+          if (res.meta) { this.pagination.set(res.meta); this.totalCount.set(res.meta.totalCount); }
+          this.entries.set(res.data.map((u) => ({
+            num: String(u.id).padStart(2, '0'),
+            main: `${u.name} ${u.lastName}`,
+            sub: u.role === 'admin' ? 'Administrator' : 'Member',
+            meta: this.joined(u),
+          })));
+          this.loading.set(false);
+        },
+        error: (err) => { this.error.set(err.error?.message ?? err.message); this.loading.set(false); },
+      });
   }
-  protected onFilterChange() { this.currentPage = 1; this.load(); }
+
+  private joined(u: User): string {
+    if (!u.createdAt) return '—';
+    const d = new Date(u.createdAt);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+  }
+
+  protected onSelect(index: number): void {
+    const user = this.users()[index];
+    if (user) this.router.navigate(['/users', user.id]);
+  }
+
+  protected onSearch(value: string) { this.nameFilter = value; this.currentPage = 1; this.load(); }
   protected onPageChange(p: number) { this.currentPage = p; this.load(); }
 }
