@@ -1,93 +1,98 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 import { RoutineService } from '../../services/routine.service';
+import type { RoutineType } from '../../models/api-response.model';
+import type { CreateRoutineDto } from '../../models/routine.model';
+import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, SleeveComponent } from '../../shared/components/ui';
+import { apiMessage } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
-import type { CreateRoutineDto, UpdateRoutineDto } from '../../models/routine.model';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
 
+/** Creates a routine, or edits one at /routines/:id/edit. */
 @Component({
   selector: 'app-routine-form',
-  standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, SectionHeadingComponent, SafeHtmlPipe],
+  imports: [RouterLink, FormsModule, PageHeadComponent, PlateComponent, SleeveComponent, ErrorComponent, LoadingComponent],
   template: `
-    <div class="page narrow animate-fade-in">
-      <app-section-heading
-        [eyebrow]="isEdit() ? 'ROUTINE / EDIT' : 'ROUTINE / CREATE'"
-        [title]="isEdit() ? 'Update the structure.' : 'Compose a routine.'"
-      />
-
-      <div class="panel worksheet">
-        <app-error-message [message]="error()" />
-
-        <p class="eyebrow">01 / IDENTITY</p>
-        <label>
-          Name
-          <input id="name" [(ngModel)]="form.name" name="name" required placeholder="e.g. Push Day A" />
-        </label>
-        <label>
-          Description
-          <textarea id="description" [(ngModel)]="form.description" name="description" required rows="2" placeholder="Describe the routine..."></textarea>
-        </label>
-
-        <p class="eyebrow">02 / STRUCTURE</p>
-        <label>
-          Frequency (x / week)
-          <input id="frequency" type="number" [(ngModel)]="form.frequency" name="frequency" min="1" max="7" />
-        </label>
-        <label>
-          Type
-          <select id="type" [(ngModel)]="form.type" name="type">
-            <option value="default">Default</option>
-            <option value="customized">Customized</option>
-          </select>
-        </label>
-
-        <p class="eyebrow">03 / SAVE</p>
-        <div class="form-actions">
-          <button type="submit" [disabled]="submitting()" class="button primary" (click)="onSubmit()">
-            {{ submitting() ? 'Saving...' : isEdit() ? 'Update routine' : 'Create routine' }}
-            <span class="w-[15px] h-[15px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowUpRight | safeHtml" aria-hidden="true"></span>
-          </button>
-          <a routerLink="/routines" class="button">Cancel</a>
-        </div>
-      </div>
+    <div class="sheet">
+      <a [routerLink]="back()" class="back">{{ isEdit() ? 'Back to the routine' : 'Back to routines' }}</a>
+      <app-page-head [title]="isEdit() ? 'Edit routine' : 'New routine'" />
+      @if (loading()) { <app-loading /> }
+      @else {
+        <form class="form" (ngSubmit)="onSubmit()">
+          <div class="body">
+            <app-error [message]="error()" />
+            <label class="fld"><span>Name</span><input class="in" [(ngModel)]="name" name="name" maxlength="50" /></label>
+            <label class="fld"><span>Description</span><textarea class="in" rows="3" [(ngModel)]="description" name="description"></textarea></label>
+            <fieldset><legend>Days a week</legend>
+              <div class="pick">
+                @for (d of days; track d) { <label><input type="radio" name="freq" [value]="d" [checked]="frequency() === d" (change)="frequency.set(d)" /><span>{{ d }}</span></label> }
+              </div>
+            </fieldset>
+            @if (auth.isAdmin()) { <fieldset><legend>Type</legend>
+              <div class="pick">
+                <label><input type="radio" name="type" [checked]="type() === 'default'" (change)="type.set('default')" /><span>Default</span></label>
+                <label><input type="radio" name="type" [checked]="type() === 'customized'" (change)="type.set('customized')" /><span>Customized</span></label>
+              </div>
+            </fieldset> }
+            <div class="acts">
+              <button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create routine' }}</button>
+              <a [routerLink]="back()" class="link">Cancel</a>
+            </div>
+          </div>
+          @if (isEdit()) { <div><app-sleeve [seed]="id()" [title]="name() || 'Untitled'" /></div> }
+          @else { <app-plate art="flower" /> }
+        </form>
+      }
     </div>
   `,
 })
 export class RoutineFormPage implements OnInit {
+  protected readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly routineService = inject(RoutineService);
   private readonly toast = inject(ToastService);
 
-  protected readonly icons = ICONS;
+  protected readonly days = [1, 2, 3, 4, 5, 6, 7];
+  protected readonly id = signal(0);
   protected readonly isEdit = signal(false);
+  protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected form: CreateRoutineDto = { name: '', description: '', frequency: 3, type: 'customized' };
-  private editId?: number;
+  protected readonly name = signal('');
+  protected readonly description = signal('');
+  protected readonly frequency = signal(3);
+  protected readonly type = signal<RoutineType>('customized');
+
+  protected back(): string { return this.isEdit() ? `/routines/${this.id()}` : '/routines'; }
 
   ngOnInit() {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) { this.editId = Number(id); this.isEdit.set(true);
-      this.routineService.getById(this.editId).subscribe({
-        next: (res) => { this.form = { name: res.data.name, description: res.data.description, frequency: res.data.frequency, type: res.data.type }; },
-        error: (err) => this.error.set(err.error?.message ?? err.message),
-      });
-    }
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    if (!id) return;
+    this.id.set(id);
+    this.isEdit.set(true);
+    this.loading.set(true);
+    this.routineService.getById(id).subscribe({
+      next: ({ data }) => {
+        this.name.set(data.name); this.description.set(data.description);
+        this.frequency.set(data.frequency); this.type.set(data.type);
+        this.loading.set(false);
+      },
+      error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
+    });
   }
 
   protected onSubmit() {
-    if (!this.form.name || !this.form.description || !this.form.frequency) { this.error.set('Name, description, and frequency are required'); return; }
+    if (!this.name() || !this.description() || !this.frequency()) { this.error.set('Name, description and days a week are required.'); return; }
+    const dto: CreateRoutineDto = { name: this.name(), description: this.description(), frequency: this.frequency(), type: this.type() };
     this.submitting.set(true); this.error.set(null);
-    const request = this.isEdit() ? this.routineService.update(this.editId!, this.form as UpdateRoutineDto) : this.routineService.create(this.form);
-    request.subscribe({
-      next: (res) => { this.toast.show(this.isEdit() ? 'Routine updated' : 'Routine created'); this.router.navigate(this.isEdit() ? ['/routines'] : ['/routines', res.data.id]); },
-      error: (err) => { this.error.set(err.error?.message ?? err.message); this.submitting.set(false); },
+    (this.isEdit() ? this.routineService.update(this.id(), dto) : this.routineService.create(dto)).subscribe({
+      next: (res) => {
+        this.toast.show(this.isEdit() ? 'Routine updated' : 'Routine created');
+        this.router.navigate(['/routines', res.data.id]);
+      },
+      error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
     });
   }
 }
