@@ -1,176 +1,115 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
-import { RoutineSelectionModalComponent } from './routine-selection-modal.component';
-import { SessionService } from '../../services/session.service';
-import { RoutineExerciseService } from '../../services/routine-exercise.service';
+import { Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
-import { ToastService } from '../../shared/services/toast.service';
+import { RoutineExerciseService } from '../../services/routine-exercise.service';
+import { SessionService } from '../../services/session.service';
 import { UserService } from '../../services/user.service';
-import type { User } from '../../models/user.model';
 import type { Routine } from '../../models/routine.model';
-import type { RoutineExercise } from '../../models/routine-exercise.model';
-import type { Exercise } from '../../models/exercise.model';
-import { catchError, of } from 'rxjs';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
-
-interface RoutineExerciseWithDetails extends RoutineExercise {
-  exerciseName: string;
-  muscleGroup: string;
-}
+import type { User } from '../../models/user.model';
+import { ErrorComponent, PlateComponent } from '../../shared/components/ui';
+import { apiMessage } from '../../shared/format';
+import { ToastService } from '../../shared/services/toast.service';
+import type { RoutineExerciseFromState } from './session-detail.page';
+import { RoutineSelectionModalComponent } from './routine-selection-modal.component';
 
 @Component({
   selector: 'app-session-form',
-  standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, SectionHeadingComponent, RoutineSelectionModalComponent, SafeHtmlPipe],
+  imports: [RouterLink, FormsModule, ErrorComponent, PlateComponent, RoutineSelectionModalComponent],
   template: `
-    @if (showRoutineModal()) {
-      <app-routine-selection-modal [userId]="userId" (routineSelected)="onRoutineSelected($event)" />
-    }
-
-    <div class="page animate-fade-in" style="max-width: 620px;">
-      <a routerLink="/sessions" class="back-link mb-4">
-        <span [innerHTML]="icons.arrowLeft | safeHtml" aria-hidden="true"></span>
-        Back to sessions
-      </a>
-
-      <app-section-heading eyebrow="NEW SESSION" title="Set up your workout" />
-
-      <div class="panel form-panel">
-        <form (ngSubmit)="onSubmit()">
-          <app-error-message [message]="error()" />
-
-          @if (selectedRoutine()) {
-            <div class="flex items-center gap-3 p-4 rounded-none mb-4" style="background-color: var(--color-accent-dim); border: 1px solid var(--color-border);">
-              <span class="check-button" aria-hidden="true">
-                <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.routines | safeHtml"></span>
-              </span>
-              <div class="flex-1 min-w-0">
-                <p class="eyebrow-muted">Selected routine</p>
-                <p class="text-sm font-medium truncate" style="color: var(--color-accent);">{{ selectedRoutine()!.name }}</p>
-                @if (routineExercises().length > 0) {
-                  <p class="text-[11px] font-mono" style="color: var(--color-faint);">{{ routineExercises().length }} exercises · Ordered by step</p>
-                }
-              </div>
-              <button type="button" (click)="showRoutineModal.set(true)" class="btn-ghost text-xs px-2.5 py-1.5">Change</button>
-            </div>
-          } @else {
-            <div class="flex items-center gap-3 p-4 rounded-none cursor-pointer mb-4 transition-colors hover:bg-[var(--color-card-hover)]"
-              style="border: 1px dashed var(--color-border);" (click)="showRoutineModal.set(true)">
-              <span class="check-button" aria-hidden="true">
-                <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.routines | safeHtml"></span>
-              </span>
-              <div>
-                <p class="text-sm font-medium" style="color: var(--color-muted);">No routine selected</p>
-                <p class="text-[11px] font-mono" style="color: var(--color-faint);">Click to select a routine</p>
-              </div>
-            </div>
-          }
-
-          <div class="form-row">
-            <label class="field-label" for="userId">User</label>
-            <select id="userId" [(ngModel)]="userId" name="userId" required class="input">
-              <option value="0" disabled>Select a user</option>
+    <div class="sheet page">
+      <app-plate art="hexes" />
+      <a routerLink="/sessions" class="back">Back to sessions</a>
+      <h1 class="sr">New session</h1>
+      <form (ngSubmit)="onSubmit()">
+        <app-error [message]="error()" />
+        <div class="say shout">
+          <span>Today</span>
+          @if (auth.isAdmin()) { <label><span class="sr">Who is training</span>
+            <select class="in" [(ngModel)]="userId" name="user">
+              <option [ngValue]="0" disabled>who?</option>
               @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }} ({{ u.email }})</option> }
-            </select>
-          </div>
-
-          <div class="form-row">
-            <label class="field-label" for="observations">Observations <span class="normal-case font-normal" style="color: var(--color-faint);">(optional)</span></label>
-            <textarea id="observations" [(ngModel)]="observations" name="observations" rows="3" placeholder="Any notes about this session..." class="input resize-none"></textarea>
-          </div>
-
-          <div class="form-actions">
-            <button type="submit" [disabled]="submitting()" class="btn-primary">
-              @if (submitting()) { <span class="w-4 h-4 rounded-full animate-spin border-2 border-white/30 border-t-white"></span> }
-              {{ submitting() ? 'Starting...' : 'Start Session' }}
-            </button>
-            <a routerLink="/sessions" class="btn-secondary">Cancel</a>
-          </div>
-        </form>
-      </div>
+            </select></label>
+          <span>trains</span> }
+          @else { <span>I train</span> }
+          <button type="button" class="in pickr" (click)="openRoutines()">{{ routine()?.name ?? 'no routine' }}</button>
+        </div>
+        @if (moves().length > 0) { <p class="note">{{ moves().length }} {{ moves().length === 1 ? 'exercise' : 'exercises' }}: {{ list() }}.</p> }
+        @else { <p class="note">Choosing a routine is optional. It puts its exercises first while you log.</p> }
+        <label class="fld"><span>Notes, optional. They become the session's name.</span><textarea class="in" rows="2" [(ngModel)]="observations" name="obs"></textarea></label>
+        <div class="acts"><button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Starting' : 'Start session' }}</button><a routerLink="/sessions" class="link">Cancel</a></div>
+      </form>
     </div>
+    <app-routine-selection-modal [userId]="userId()" (routineSelected)="onRoutine($event)" />
+  `,
+  styles: `
+    .page { position: relative; isolation: isolate; overflow: clip; min-height: calc(100dvh - 64px); }
+    .page .plate { position: absolute; z-index: -1; right: -4%; top: 6%; width: min(52vw, 700px); opacity: .25; }
+    form { display: grid; gap: 28px; max-width: 1050px; padding-top: clamp(26px, 4vw, 60px); }
+    .say { font-size: clamp(50px, 8.8vw, 138px); gap: .04em; }
+    .pickr { display: block; text-align: left; overflow: hidden; white-space: nowrap; }
+    .pickr::after { content: ''; }
   `,
 })
 export class SessionFormPage implements OnInit {
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly sessionService = inject(SessionService);
   private readonly routineExerciseService = inject(RoutineExerciseService);
   private readonly exerciseService = inject(ExerciseService);
   private readonly userService = inject(UserService);
   private readonly toast = inject(ToastService);
+  private readonly modal = viewChild.required(RoutineSelectionModalComponent);
 
-  protected readonly icons = ICONS;
   protected readonly users = signal<User[]>([]);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly showRoutineModal = signal(false);
-  protected readonly selectedRoutine = signal<Routine | null>(null);
-  protected readonly routineExercises = signal<RoutineExerciseWithDetails[]>([]);
-  protected userId = 0;
-  protected observations = '';
+  protected readonly routine = signal<Routine | null>(null);
+  protected readonly moves = signal<RoutineExerciseFromState[]>([]);
+  protected readonly userId = signal(0);
+  protected readonly observations = signal('');
+
+  protected list(): string { return this.moves().map((m) => m.exerciseName).join(', '); }
 
   ngOnInit() {
-    this.userService.getAll({ limit: 100 }).pipe(catchError(() => of(null))).subscribe({
-      next: (res) => { if (res) this.users.set(res.data); },
+    this.userId.set(this.auth.me()?.id ?? 0);
+    if (!this.auth.isAdmin()) return;
+    this.userService.getAll({ limit: 100 }).subscribe({
+      next: (res) => this.users.set(res.data),
+      error: (err) => this.error.set(apiMessage(err)),
     });
   }
 
-  protected onRoutineSelected(routine: Routine | null) {
-    if (!routine) { this.showRoutineModal.set(false); return; }
-    this.selectedRoutine.set(routine);
-    this.showRoutineModal.set(false);
-    this.loadRoutineExercises(routine.id);
-  }
+  protected openRoutines() { this.modal().open(); }
 
-  private loadRoutineExercises(routineId: number) {
-    this.routineExerciseService.getByRoutine(routineId).subscribe({
-      next: (res) => {
-        const routineExercises = res.data ?? [];
-        if (routineExercises.length === 0) {
-          this.routineExercises.set([]);
-          return;
-        }
-        const exerciseIds = routineExercises.map((re) => re.exerciseId);
-        this.exerciseService.getAll({}).subscribe({
-          next: (exRes) => {
-            const exercises = exRes.data ?? [];
-            const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
-            const withDetails: RoutineExerciseWithDetails[] = routineExercises
-              .map((re) => ({
-                ...re,
-                exerciseName: exerciseMap.get(re.exerciseId)?.name ?? 'Unknown',
-                muscleGroup: exerciseMap.get(re.exerciseId)?.muscleGroup ?? '',
-              }))
-              .sort((a, b) => a.stepNumber - b.stepNumber);
-            this.routineExercises.set(withDetails);
-          },
-        });
+  protected onRoutine(routine: Routine) {
+    this.routine.set(routine);
+    this.moves.set([]);
+    forkJoin({ moves: this.routineExerciseService.getByRoutine(routine.id), all: this.exerciseService.getAll({ limit: 1000 }) }).subscribe({
+      next: ({ moves, all }) => {
+        if (this.routine()?.id !== routine.id) return;
+        const byId = new Map(all.data.map((e) => [e.id, e]));
+        this.moves.set(moves.data.map((m) => ({
+          routineId: m.routineId, exerciseId: m.exerciseId, stepNumber: m.stepNumber,
+          exerciseName: byId.get(m.exerciseId)?.name ?? `Exercise ${m.exerciseId}`,
+          muscleGroup: byId.get(m.exerciseId)?.muscleGroup ?? '',
+        })).sort((a, b) => a.stepNumber - b.stepNumber));
       },
+      error: (err) => this.error.set(apiMessage(err)),
     });
   }
 
   protected onSubmit() {
-    if (!this.userId) { this.error.set('Please select a user'); return; }
+    if (this.auth.isAdmin() && !this.userId()) { this.error.set('Choose who is training.'); return; }
     this.submitting.set(true); this.error.set(null);
-    const routineId = this.selectedRoutine()?.id;
-    this.sessionService.create({
-      userId: this.userId,
-      observations: this.observations || undefined,
-    }).subscribe({
+    this.sessionService.create({ userId: this.auth.isAdmin() ? this.userId() : undefined, observations: this.observations() || undefined }).subscribe({
       next: (res) => {
         this.toast.show('Session started');
-        const sessionId = res.data.id;
-        if (routineId && this.routineExercises().length > 0) {
-          this.router.navigate(['/sessions', sessionId], { state: { routineExercises: this.routineExercises() } });
-        } else {
-          this.router.navigate(['/sessions', sessionId]);
-        }
+        this.router.navigate(['/sessions', res.data.id], this.moves().length ? { state: { routineExercises: this.moves() } } : {});
       },
-      error: (err) => { this.error.set(err.error?.message ?? err.message); this.submitting.set(false); },
+      error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
     });
   }
 }
