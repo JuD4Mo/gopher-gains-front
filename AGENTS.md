@@ -25,36 +25,32 @@ npm run build      # production build
 | `/users` | List users | admin |
 | `/assignments` | Assign routines to users | admin |
 
-## Role System (Client-side only)
-No backend auth. Role derived from URL path:
-- `AuthService.currentRole` signal defaults to `'admin'`
-- `NavigationEnd` → `/my` → `'user'`, `/admin` → `'admin'`
-- Sidebar: `adminOnly` items (Users, Assignments) hidden for users
+## Role System
+Keycloak signs people in (`keycloak-js`, tokens in memory). Realm role `admin` makes an admin; anyone else is a member.
+- `core/services/auth.service.ts` — `currentRole`, `me`, login, register, logout
+- `core/services/auth.interceptor.ts` — sends the token to the API only
+- `core/guards.ts` — `authGuard`, `adminGuard` (the API enforces the same rules)
+- Top menu: `adminOnly` items (Users, Assignments) hidden for members
 
 ## Architecture
-- `core/services/auth.service.ts` — role state
-- `core/services/sidebar.service.ts` — sidebar open/close
+- `core/services/theme.service.ts` — light/dark theme
+- `core/layout/default-layout.component.ts` — top menu, mobile menu and bottom bar
 - `shared/services/toast.service.ts` — auto-dismiss toasts (3s)
-- `shared/safe-html.pipe.ts` — SVG icons via DomSanitizer
-- `shared/icons.ts` — all SVG icon constants
-- `shared/components/` — Card, EmptyState, ErrorMessage, LoadingSpinner, ConfirmDialog, Toast
+- `shared/components/ui.ts` — Plate, PageHead, Tabs, Find, Figure, Sleeve, Loading, Error, Empty
+- `shared/format.ts` — dates, numbers, API error text
 - `features/dashboard/` — two views (admin / user) via `@if (auth.currentRole() === 'admin')`
 
 ## Design
-- Warm chalk palette (`#F5F2ED` surface), burnt orange accent (`#E87D2F`)
-- DM Sans (display) + Inter (body) — see `DESIGN.md`
-- Sidebar: 220px (`w-sidebar`), responsive overlay on <1024px
-- The Single Accent Rule, The Display-Is-A-Weight Rule, The Flat-By-Default Rule
+See `DESIGN.md`. Tokens and classes live in `src/styles.css`; plates come from `tools/make-art.py`.
 
 ## API
 - Base: `http://localhost:8080/api/v1` (from `.env`)
 - Response: `{ status, data, meta: { page, perPage, pageCount, totalCount } }`
-- No auth, no DELETE endpoints, no login
+- Every request needs a token. DELETE exists only for sessions, sets and routine exercises
 - All entities use camelCase JSON (Meta struct in Go was fixed to camelCase)
 
 ## Build Notes
 - `tsconfig.app.json` has `rootDir: "./src"` — required for TS 5.5+
-- `tailwind.config.js` has custom `sidebar: '13.75rem'` spacing token
 - PostCSS v8 (Tailwind v3), not v4 (incompatible with Angular 22 Vite build)
 - `"type": "module"` in package.json for ES module scripts
 

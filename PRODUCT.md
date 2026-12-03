@@ -19,7 +19,7 @@ Gopher Gains lets people track their strength training progress. Instead of carr
 
 ## Brand Personality
 
-Robusta, amena, intuitiva — strong and grounded like iron, warm like chalk dust, intuitive enough to use between sets without friction.
+Robusta, amena, intuitiva — strong and grounded like iron, raw like a hardcore flyer, intuitive enough to use between sets without friction.
 
 ## Anti-references
 
@@ -30,24 +30,24 @@ Robusta, amena, intuitiva — strong and grounded like iron, warm like chalk dus
 
 ## Design Principles
 
-1. **Invisible hierarchy** — surfaces, borders, and spacing should guide the eye without announcing themselves. The craft disappears; the data leads.
-2. **Purposeful color** — one warm accent (burnt orange) carries emphasis. No decorative gradients or unmotivated color.
-3. **Domain-grounded** — the palette and texture come from the gym world: chalk, iron, well-worn surfaces. Not from "modern dashboard" templates.
+1. **Loud hierarchy** — big type says where you are; data comes right after.
+2. **Purposeful color** — deep greens and bone carry the identity. Rust and red only mean "open" and "error/delete".
+3. **Scene-grounded** — records, flyers and tour dates, not dashboard templates. See `DESIGN.md`.
 4. **Respect the set** — the core interaction (logging a set) must be fast and obvious. Every UI decision serves that flow.
 5. **Progressive disclosure** — admins see the full toolset; regular users see only what they need. The interface adapts to who's using it.
 
 ## Routing & Role Architecture
 
-Two role-based routes, no auth yet — role is derived from the URL path:
+Two role-based routes. The role comes from the Keycloak token:
 - `/admin` — Admin dashboard with full stats (exercises, routines, users, sessions), Quick Actions (New Exercise, New Routine, New User, New Session), and Overview with assignments link
 - `/my` — User dashboard with personal stats (My Sessions, Assigned Routines, Exercises Available), Recent Sessions list, My Routines list, and simplified Quick Actions (Start a Session, Browse Exercises)
-- `/` — Redirects to `/admin`
+- `/` — Landing page
 
-`AuthService` (in `core/services/auth.service.ts`) tracks `currentRole` as a signal. It syncs from URL on `NavigationEnd`: if path starts with `/my` → `'user'`, else if starts with `/admin` → `'admin'`. On non-dashboard pages the role is preserved (not reset).
+`AuthService` (in `core/services/auth.service.ts`) keeps the role and the signed in user as signals.
 
-Sidebar filters nav items by role using a `computed` signal. Items with `adminOnly: true` (Users, Assignments) are hidden when `currentRole === 'user'`. The Dashboard link points to `/admin` or `/my` depending on the current role.
+The top menu filters nav items by role using a `computed` signal. Items with `adminOnly: true` (Users, Assignments) are hidden when `currentRole === 'user'`. The Dashboard link points to `/admin` or `/my` depending on the current role.
 
-**Note:** Backend has no auth, no login, no JWT. Roles are hardcoded client-side for now. When auth is implemented, the redirect from `/` should use the user's real role instead of defaulting to admin.
+The API checks the token and the role on every request.
 
 ## Future: Quick Log & Micro-interactions
 
