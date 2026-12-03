@@ -1,59 +1,35 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UserService } from '../../services/user.service';
+import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
+import { apiMessage } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
-import type { CreateUserDto } from '../../models/user.model';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
 
 @Component({
   selector: 'app-user-form',
-  standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, SectionHeadingComponent, SafeHtmlPipe],
+  imports: [RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, LoadingComponent],
   template: `
-    <div class="page narrow animate-fade-in">
-      <app-section-heading
-        [eyebrow]="isEdit() ? 'MEMBERS / EDIT' : 'MEMBERS / CREATE'"
-        [title]="isEdit() ? 'Update the account.' : 'Register a member.'"
-      />
-
-      <div class="panel worksheet">
-        <app-error-message [message]="error()" />
-
-        <p class="eyebrow">01 / PROFILE</p>
-        <label>
-          First name
-          <input id="name" [(ngModel)]="form.name" name="name" required placeholder="John" />
-        </label>
-        <label>
-          Last name
-          <input id="lastName" [(ngModel)]="form.lastName" name="lastName" required placeholder="Doe" />
-        </label>
-
-        <p class="eyebrow">02 / ACCESS</p>
-        <label>
-          Email address
-          <input id="email" type="email" [(ngModel)]="form.email" name="email" required placeholder="john@example.com" />
-        </label>
-        @if (!isEdit()) {
-          <label>
-            Password
-            <input id="password" type="password" [(ngModel)]="form.password" name="password" required placeholder="••••••••" />
-          </label>
-        }
-
-        <p class="eyebrow">03 / SAVE</p>
-        <div class="form-actions">
-          <button type="submit" [disabled]="submitting()" class="button primary" (click)="onSubmit()">
-            {{ submitting() ? 'Saving...' : isEdit() ? 'Update user' : 'Create user' }}
-            <span class="w-[15px] h-[15px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowUpRight | safeHtml" aria-hidden="true"></span>
-          </button>
-          <a routerLink="/users" class="button">Cancel</a>
-        </div>
-      </div>
+    <div class="sheet">
+      <a routerLink="/users" class="back">Back to users</a>
+      <app-page-head [title]="isEdit() ? 'Edit user' : 'New user'" />
+      @if (loading()) { <app-loading /> }
+      @else {
+        <form class="form" (ngSubmit)="onSubmit()">
+          <div class="body">
+            <app-error [message]="error()" />
+            <label class="fld"><span>First name</span><input class="in" [(ngModel)]="name" name="name" autocomplete="off" /></label>
+            <label class="fld"><span>Last name</span><input class="in" [(ngModel)]="lastName" name="lastName" autocomplete="off" /></label>
+            <label class="fld"><span>Email</span><input class="in" type="email" [(ngModel)]="email" name="email" autocomplete="off" /></label>
+            @if (!isEdit()) { <label class="fld"><span>Temporary password, at least 8 characters</span><input class="in" type="password" [(ngModel)]="password" name="password" autocomplete="new-password" /></label> }
+            <div class="acts">
+              <button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create user' }}</button>
+              <a routerLink="/users" class="link">Cancel</a>
+            </div>
+          </div>
+          <app-plate art="moth" />
+        </form>
+      }
     </div>
   `,
 })
@@ -63,31 +39,35 @@ export class UserFormPage implements OnInit {
   private readonly userService = inject(UserService);
   private readonly toast = inject(ToastService);
 
-  protected readonly icons = ICONS;
   protected readonly isEdit = signal(false);
+  protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected form: CreateUserDto = { name: '', lastName: '', email: '', password: '' };
-  private editId?: number;
+  protected readonly name = signal('');
+  protected readonly lastName = signal('');
+  protected readonly email = signal('');
+  protected readonly password = signal('');
+  private editId = 0;
 
   ngOnInit() {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) { this.editId = Number(id); this.isEdit.set(true);
-      this.userService.getById(this.editId).subscribe({
-        next: (res) => { this.form = { name: res.data.name, lastName: res.data.lastName, email: res.data.email, password: '' }; },
-        error: (err) => this.error.set(err.error?.message ?? err.message),
-      });
-    }
+    this.editId = Number(this.route.snapshot.paramMap.get('id'));
+    if (!this.editId) return;
+    this.isEdit.set(true);
+    this.loading.set(true);
+    this.userService.getById(this.editId).subscribe({
+      next: ({ data }) => { this.name.set(data.name); this.lastName.set(data.lastName); this.email.set(data.email); this.loading.set(false); },
+      error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
+    });
   }
 
   protected onSubmit() {
-    if (!this.form.name || !this.form.lastName || !this.form.email) { this.error.set('Name, last name, and email are required'); return; }
-    if (!this.isEdit() && !this.form.password) { this.error.set('Password is required'); return; }
+    const base = { name: this.name(), lastName: this.lastName(), email: this.email() };
+    if (!base.name || !base.lastName || !base.email) { this.error.set('First name, last name and email are required.'); return; }
+    if (!this.isEdit() && !this.password()) { this.error.set('A password is required.'); return; }
     this.submitting.set(true); this.error.set(null);
-    const request = this.isEdit() ? this.userService.update(this.editId!, { name: this.form.name, lastName: this.form.lastName, email: this.form.email }) : this.userService.create(this.form);
-    request.subscribe({
+    (this.isEdit() ? this.userService.update(this.editId, base) : this.userService.create({ ...base, password: this.password() })).subscribe({
       next: () => { this.toast.show(this.isEdit() ? 'User updated' : 'User created'); this.router.navigate(['/users']); },
-      error: (err) => { this.error.set(err.error?.message ?? err.message); this.submitting.set(false); },
+      error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
     });
   }
 }
