@@ -3,48 +3,19 @@ import type { PaginationMeta } from '../../models/api-response.model';
 
 @Component({
   selector: 'app-pagination',
-  standalone: true,
   template: `
-    @if (meta(); as m) {
-      <div class="flex items-center justify-between pt-5 mt-2" style="border-top: 1px solid var(--color-border);">
-        <span class="text-xs font-mono" style="color: var(--color-muted);">
-          {{ m.page }} / {{ m.pageCount }} pages &middot; {{ m.totalCount }} total
-        </span>
-        <div class="flex items-center gap-1">
-          <button
-            (click)="pageChange.emit(m.page - 1)"
-            [disabled]="m.page <= 1"
-            class="btn-ghost px-3 py-1.5 text-xs  disabled:opacity-30"
-            aria-label="Previous page"
-          >
-            Prev
-          </button>
-          @for (p of pages(); track p) {
-            @if (p === -1) {
-              <span class="px-2 text-xs" style="color: var(--color-muted);">&hellip;</span>
-            } @else {
-              <button
-                (click)="pageChange.emit(p)"
-                class="px-3 py-1.5 text-xs  transition-all min-w-8 font-mono"
-                [style.background-color]="p === m.page ? 'var(--color-accent)' : 'transparent'"
-                [style.color]="p === m.page ? 'white' : 'var(--color-muted)'"
-                [style.border]="p === m.page ? 'none' : '1px solid var(--color-border)'"
-                [attr.aria-current]="p === m.page ? 'page' : null"
-              >
-                {{ p }}
-              </button>
-            }
+    @if (meta().pageCount > 1) {
+      <nav class="pages" aria-label="Pages">
+        <span class="note">Page {{ meta().page }} of {{ meta().pageCount }}. {{ meta().totalCount }} in total.</span>
+        <div>
+          <button type="button" (click)="pageChange.emit(meta().page - 1)" [disabled]="meta().page <= 1">Previous</button>
+          @for (p of pages(); track $index) {
+            @if (p === -1) { <span aria-hidden="true">…</span> }
+            @else { <button type="button" (click)="pageChange.emit(p)" [attr.aria-current]="p === meta().page ? 'page' : null" [attr.aria-label]="'Page ' + p">{{ p }}</button> }
           }
-          <button
-            (click)="pageChange.emit(m.page + 1)"
-            [disabled]="m.page >= m.pageCount"
-            class="btn-ghost px-3 py-1.5 text-xs  disabled:opacity-30"
-            aria-label="Next page"
-          >
-            Next
-          </button>
+          <button type="button" (click)="pageChange.emit(meta().page + 1)" [disabled]="meta().page >= meta().pageCount">Next</button>
         </div>
-      </div>
+      </nav>
     }
   `,
 })
