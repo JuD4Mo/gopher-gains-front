@@ -15,11 +15,21 @@ export interface CreateExerciseSetDto {
   weight: number;
   repetitions: number;
   rir?: number;
-  stepNumber?: number;
+  stepNumber: number;
 }
 
 export interface UpdateExerciseSetDto {
   weight?: number;
   repetitions?: number;
   rir?: number;
+  stepNumber?: number;
+}
+
+export interface SetProgress {
+  start_time: string;
+  weight: number;
+  repetitions: number;
+  prev_weight: number | null;
+  prev_reps: number | null;
+  progress_pct: number | null;
 }

@@ -10,7 +10,8 @@ export interface WorkoutSession {
 }
 
 export interface CreateWorkoutSessionDto {
-  userId: number;
+  /** Only an admin may choose it. */
+  userId?: number;
   observations?: string;
 }
 

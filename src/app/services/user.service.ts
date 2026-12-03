@@ -27,6 +27,10 @@ export class UserService {
     return this.http.post<ApiResponse<User>>(`${this.baseUrl}/create`, dto);
   }
 
+  updateMe(dto: { name: string; lastName: string }) {
+    return this.http.patch<ApiResponse<User>>(`${this.baseUrl}/me`, dto);
+  }
+
   update(id: number, dto: UpdateUserDto) {
     return this.http.patch<ApiResponse<User>>(`${this.baseUrl}/update/${id}`, dto);
   }

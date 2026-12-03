@@ -20,7 +20,7 @@ export interface ApiError {
 
 export interface ValidationError {
   field: string;
-  message: string;
+  error: string;
 }
 
 export type MuscleGroup = 'chest' | 'back' | 'legs' | 'arms' | 'delts' | 'abs';

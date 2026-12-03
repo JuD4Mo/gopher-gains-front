@@ -2,6 +2,7 @@ export interface RoutineExercise {
   routineId: number;
   exerciseId: number;
   stepNumber: number;
+  assignedAt: string;
 }
 
 export interface CreateRoutineExerciseDto {

@@ -6,6 +6,7 @@ export interface Routine {
   description: string;
   frequency: number;
   type: RoutineType;
+  ownerId: number | null;
   createdAt: string;
   updatedAt: string;
 }
