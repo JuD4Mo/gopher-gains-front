@@ -1,195 +1,158 @@
-import { Component, inject, signal, viewChild, OnInit } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
-import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
-import { RoutineService } from '../../services/routine.service';
-import { RoutineExerciseService } from '../../services/routine-exercise.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
-import type { Routine } from '../../models/routine.model';
-import type { RoutineExercise } from '../../models/routine-exercise.model';
+import { RoutineExerciseService } from '../../services/routine-exercise.service';
+import { RoutineService } from '../../services/routine.service';
 import type { Exercise } from '../../models/exercise.model';
-import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
+import type { RoutineExercise } from '../../models/routine-exercise.model';
+import type { Routine } from '../../models/routine.model';
+import { canEditRoutine } from './can-edit';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
+import { EmptyComponent, ErrorComponent, LoadingComponent, SleeveComponent } from '../../shared/components/ui';
+import { apiMessage, capital, pad } from '../../shared/format';
 
 @Component({
   selector: 'app-routine-detail',
-  standalone: true,
-  imports: [RouterLink, FormsModule, LoadingSpinnerComponent, ErrorMessageComponent, ConfirmDialogComponent, SectionHeadingComponent, SafeHtmlPipe],
+  imports: [RouterLink, FormsModule, SleeveComponent, LoadingComponent, ErrorComponent, EmptyComponent, ConfirmDialogComponent],
   template: `
-    <div class="page animate-fade-in">
-      <a routerLink="/routines" class="back-link mb-4">
-        <span [innerHTML]="icons.arrowLeft | safeHtml" aria-hidden="true"></span>
-        Back to routines
-      </a>
-
-      @if (loading()) { <app-loading-spinner /> }
-      @else if (!routine()) { <app-error-message message="Routine not found" /> }
+    <div class="sheet">
+      <a routerLink="/routines" class="back">Back to routines</a>
+      @if (loading()) { <app-loading /> }
+      @else if (!routine()) { <app-empty title="Not found" [message]="loadError() ?? 'This routine does not exist.'" art="web" /> }
       @else {
-        <app-section-heading
-          [eyebrow]="routine()!.type + ' PROGRAM · ' + routine()!.frequency + 'X / WEEK'"
-          [title]="routine()!.name"
-          action="Edit routine"
-          (actionClick)="go(['/routines', routine()!.id, 'edit'])"
-        />
-
-        <div class="content-grid">
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <p class="eyebrow">DETAILS</p>
-                <h2>About this program</h2>
-              </div>
-            </div>
-            <div class="p-6">
-              <p class="text-[13px] leading-relaxed" style="color: var(--color-text);">{{ routine()!.description }}</p>
-              <div class="flex items-center gap-5 mt-5">
-                <div>
-                  <p class="eyebrow-muted mb-1">Frequency</p>
-                  <p class="stat-figure text-2xl">{{ routine()!.frequency }}<span class="text-sm font-mono ml-1" style="color: var(--color-muted);">x/week</span></p>
-                </div>
-                <div>
-                  <p class="eyebrow-muted mb-1">Type</p>
-                  <em class="tag" [class.red]="routine()!.type === 'customized'">{{ routine()!.type === 'default' ? 'Default' : 'Customized' }}</em>
-                </div>
-              </div>
-            </div>
+        @let r = routine()!;
+        <div class="split flip top">
+          <div class="cover">
+            <app-sleeve [seed]="r.id" [title]="r.name" />
+            <p class="desc">{{ r.description }}</p>
+            <p class="note">{{ r.frequency }} {{ r.frequency === 1 ? 'day' : 'days' }} a week. {{ r.type === 'default' ? 'Default' : 'Customized' }} routine.</p>
+            <div class="acts"><a routerLink="/sessions/new" class="btn">Start workout</a>@if (canEdit()) { <a [routerLink]="['/routines', r.id, 'edit']" class="link">Edit routine</a> }</div>
           </div>
-
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <p class="eyebrow">PROGRAM</p>
-                <h2>Exercises <span class="font-mono text-sm" style="color: var(--color-muted);">({{ exercises().length }})</span></h2>
-              </div>
-              @if (!showAddForm()) {
-                <button class="btn-primary" (click)="showAddForm.set(true)">
-                  <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.plus | safeHtml" aria-hidden="true"></span>
-                  Add exercise
-                </button>
-              }
-            </div>
-
-            <div class="p-6">
-              @if (exercisesError()) { <app-error-message [message]="exercisesError()" /> }
-
-              @if (showAddForm()) {
-                <div class="flex flex-wrap items-end gap-2 mb-5 p-4 rounded-none" style="background-color: var(--color-surface); border: 1px solid var(--color-border);">
-                  <div class="flex-1 min-w-40">
-                    <label class="field-label">Exercise</label>
-                    <select [(ngModel)]="newExerciseId" class="input">
-                      <option value="0" disabled>Select exercise</option>
-                      @for (ex of availableExercises(); track ex.id) { <option [ngValue]="ex.id">{{ ex.name }} ({{ ex.muscleGroup }})</option> }
-                    </select>
-                  </div>
-                  <div class="w-24">
-                    <label class="field-label">Step</label>
-                    <input type="number" [(ngModel)]="newStepNumber" min="1" class="input font-mono" />
-                  </div>
-                  <button (click)="addExercise()" class="btn-primary text-xs px-3 py-2">Add</button>
-                  <button (click)="showAddForm.set(false)" class="btn-ghost text-xs px-3 py-2">Cancel</button>
-                </div>
-              }
-
-              @if (exercises().length === 0) {
-                <p class="text-[13px] py-8 text-center" style="color: var(--color-muted);">No exercises in this routine yet.</p>
-              } @else {
-                @for (re of exercises(); track re.exerciseId) {
-                  <div class="exercise-row">
-                    <span class="check-button" aria-hidden="true">
-                      <span class="w-4 h-4 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.dumbbell | safeHtml"></span>
-                    </span>
-                    <span class="set-summary font-mono" style="color: var(--color-accent);">{{ pad(re.stepNumber) }}</span>
-                    <span><b>{{ exerciseNames()[re.exerciseId] ?? 'Exercise #' + re.exerciseId }}</b><small>{{ muscleLabel(re.exerciseId) }}</small></span>
-                    <button class="icon-button" (click)="confirmRemoveExercise(re.exerciseId)" aria-label="Remove exercise">
-                      <span class="w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.trash | safeHtml"></span>
-                    </button>
-                  </div>
-                }
-              }
-            </div>
+          <div>
+            <h1 class="shout ttl1">{{ r.name }}</h1>
+            <app-error [message]="error()" />
+            <ol class="tracks">
+              @for (re of moves(); track re.exerciseId) {
+                <li class="track">
+                  <span class="num step">{{ re.stepNumber }}</span>
+                  <span class="ttl name">{{ byId()[re.exerciseId]?.name ?? 'Exercise ' + re.exerciseId }}</span>
+                  <span class="sub">{{ capital(byId()[re.exerciseId]?.muscleGroup ?? '') }}</span>
+                  <span class="dots"></span>
+                  @if (canEdit()) { <button type="button" class="link bad" (click)="confirmRemove(re)" [attr.aria-label]="'Remove ' + (byId()[re.exerciseId]?.name ?? 'exercise')">Remove</button> }
+                </li>
+              } @empty { <li class="note" style="padding: 20px 0">No exercises in this routine yet.</li> }
+            </ol>
+            @if (!canEdit()) {}
+            @else if (adding()) {
+              <form class="add" (ngSubmit)="add()">
+                <label class="fld"><span>Exercise</span>
+                  <select class="in" [(ngModel)]="newExercise" name="ex">
+                    <option [ngValue]="0" disabled>Choose one</option>
+                    @for (ex of free(); track ex.id) { <option [ngValue]="ex.id">{{ ex.name }} ({{ ex.muscleGroup }})</option> }
+                  </select></label>
+                <label class="fld"><span>Step</span><input class="in" type="number" min="1" [(ngModel)]="newStep" name="step" /></label>
+                <div class="acts"><button class="btn" [disabled]="!newExercise() || saving()">Add to routine</button><button type="button" class="link" (click)="adding.set(false)">Cancel</button></div>
+              </form>
+            } @else { <div class="acts" style="padding-top: 22px"><button type="button" class="btn line" (click)="startAdd()">Add exercise</button></div> }
           </div>
         </div>
       }
     </div>
-
     <app-confirm-dialog />
+  `,
+  styles: `
+    .top { padding-top: 22px; }
+    .cover { display: grid; gap: 14px; position: sticky; top: 90px; }
+    .desc { font-size: 19px; }
+    .ttl1 { font-size: clamp(54px, 9vw, 150px); margin-left: -.03em; padding-bottom: 26px; }
+    .step { font-size: 38px; min-width: 1.5ch; }
+    .add { display: grid; grid-template-columns: 1fr 110px; gap: 20px 26px; padding: 26px 0 0; }
+    .add .acts { grid-column: 1 / -1; }
+    @media (max-width: 900px) { .cover { position: static; max-width: 460px; } }
   `,
 })
 export class RoutineDetailPage implements OnInit {
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly routineService = inject(RoutineService);
   private readonly routineExerciseService = inject(RoutineExerciseService);
   private readonly exerciseService = inject(ExerciseService);
+  private readonly dialog = viewChild.required(ConfirmDialogComponent);
 
-  protected readonly icons = ICONS;
-  protected readonly confirmDialog = viewChild(ConfirmDialogComponent);
+  protected readonly pad = pad;
+  protected readonly capital = capital;
   protected readonly routine = signal<Routine | null>(null);
-  protected readonly exercises = signal<RoutineExercise[]>([]);
-  protected readonly availableExercises = signal<Exercise[]>([]);
-  protected readonly exerciseNames = signal<Record<number, string>>({});
+  protected readonly canEdit = computed(() => canEditRoutine(this.routine(), this.auth));
+  protected readonly moves = signal<RoutineExercise[]>([]);
+  private readonly all = signal<Exercise[]>([]);
+  protected readonly byId = computed<Record<number, Exercise | undefined>>(() => Object.fromEntries(this.all().map((e) => [e.id, e])));
+  protected readonly free = computed(() => {
+    const used = new Set(this.moves().map((m) => m.exerciseId));
+    return this.all().filter((e) => !used.has(e.id));
+  });
   protected readonly loading = signal(true);
-  protected readonly exercisesError = signal<string | null>(null);
-  protected readonly showAddForm = signal(false);
-  protected readonly pad = (n: number) => String(n).padStart(2, '0');
-  protected newExerciseId = 0;
-  protected newStepNumber = 1;
-  private routineId = 0;
-
-  protected go(url: unknown[]): void { this.router.navigate(url as string[]); }
-  protected muscleLabel(exerciseId: number): string {
-    const ex = this.availableExercises().find(e => e.id === exerciseId);
-    return ex ? (ex.muscleGroup.charAt(0).toUpperCase() + ex.muscleGroup.slice(1)) : '';
-  }
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly adding = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly newExercise = signal(0);
+  protected readonly newStep = signal(1);
+  private id = 0;
 
   ngOnInit() {
-    this.routineId = Number(this.route.snapshot.paramMap.get('id'));
-    if (!this.routineId) return;
+    this.id = Number(this.route.snapshot.paramMap.get('id'));
+    if (!this.id) { this.loading.set(false); return; }
     forkJoin({
-      routine: this.routineService.getById(this.routineId),
-      routineExercises: this.routineExerciseService.getByRoutine(this.routineId).pipe(catchError(() => of(null))),
-      allExercises: this.exerciseService.getAll({}).pipe(catchError(() => of(null))),
+      routine: this.routineService.getById(this.id),
+      moves: this.routineExerciseService.getByRoutine(this.id).pipe(catchError((e) => { this.error.set(apiMessage(e)); return of(null); })),
+      all: this.exerciseService.getAll({ limit: 1000 }).pipe(catchError(() => of(null))),
     }).subscribe({
-      next: (result) => {
-        this.routine.set(result.routine.data);
-        if (result.routineExercises) this.exercises.set(result.routineExercises.data);
-        if (result.allExercises) {
-          this.availableExercises.set(result.allExercises.data);
-          const n: Record<number, string> = {};
-          for (const ex of result.allExercises.data) n[ex.id] = ex.name;
-          this.exerciseNames.set(n);
-        }
+      next: (r) => {
+        this.routine.set(r.routine.data);
+        this.moves.set(r.moves?.data ?? []);
+        this.all.set(r.all?.data ?? []);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: (err) => { this.loadError.set(apiMessage(err)); this.loading.set(false); },
     });
   }
 
-  protected addExercise() {
-    if (!this.newExerciseId) return;
-    this.routineExerciseService.addExercise({ routineId: this.routineId, exerciseId: this.newExerciseId, stepNumber: this.newStepNumber }).subscribe({
-      next: () => { this.showAddForm.set(false); this.newExerciseId = 0; this.load(); },
-      error: (err) => this.exercisesError.set(err.error?.message ?? err.message),
+  private reload() {
+    this.routineExerciseService.getByRoutine(this.id).subscribe({
+      next: (res) => this.moves.set(res.data),
+      error: (err) => this.error.set(apiMessage(err)),
     });
   }
 
-  private load() {
-    this.routineExerciseService.getByRoutine(this.routineId).pipe(catchError(() => of(null))).subscribe({
-      next: (res) => { if (res) this.exercises.set(res.data); },
+  protected startAdd() {
+    this.error.set(null);
+    this.newExercise.set(0);
+    this.newStep.set(Math.max(0, ...this.moves().map((m) => m.stepNumber)) + 1);
+    this.adding.set(true);
+  }
+
+  protected add() {
+    if (!this.newExercise()) return;
+    this.error.set(null);
+    this.saving.set(true);
+    this.routineExerciseService.addExercise({ routineId: this.id, exerciseId: this.newExercise(), stepNumber: this.newStep() }).subscribe({
+      next: () => { this.saving.set(false); this.adding.set(false); this.reload(); },
+      error: (err) => { this.saving.set(false); this.error.set(apiMessage(err)); },
     });
   }
 
-  protected confirmRemoveExercise(exerciseId: number) {
-    this.confirmDialog()?.open({
-      title: 'Remove exercise',
-      message: 'Are you sure you want to remove this exercise from the routine?',
+  protected confirmRemove(re: RoutineExercise) {
+    this.dialog().open({
+      title: 'Remove it?',
+      message: `${this.byId()[re.exerciseId]?.name ?? 'This exercise'} leaves the routine. Sets already logged stay.`,
       confirmText: 'Remove',
-      onConfirm: () => { this.routineExerciseService.remove(this.routineId, exerciseId).subscribe({ next: () => this.load(), error: (err) => this.exercisesError.set(err.error?.message ?? err.message) }); },
+      onConfirm: () => this.routineExerciseService.remove(this.id, re.exerciseId).subscribe({
+        next: () => this.reload(),
+        error: (err) => this.error.set(apiMessage(err)),
+      }),
     });
   }
 }

@@ -35,11 +35,17 @@ const exampleVars = parseEnv(envExamplePath);
 const vars = hasValue(envVars) ? envVars : exampleVars;
 
 const apiUrl = vars.NG_APP_API_URL || 'http://localhost:8080/api/v1';
+const keycloakUrl = vars.NG_APP_KEYCLOAK_URL || 'http://localhost:8081';
+const keycloakRealm = vars.NG_APP_KEYCLOAK_REALM || 'gopher-gains';
+const keycloakClient = vars.NG_APP_KEYCLOAK_CLIENT || 'gopher-gains-web';
 const title = vars.NG_APP_TITLE || 'Gopher Gains';
 
 const devContent = `export const environment = {
   production: false,
   apiUrl: '${apiUrl}',
+  keycloakUrl: '${keycloakUrl}',
+  keycloakRealm: '${keycloakRealm}',
+  keycloakClient: '${keycloakClient}',
   title: '${title}',
 };
 `;
@@ -47,6 +53,9 @@ const devContent = `export const environment = {
 const prodContent = `export const environment = {
   production: true,
   apiUrl: '${apiUrl}',
+  keycloakUrl: '${keycloakUrl}',
+  keycloakRealm: '${keycloakRealm}',
+  keycloakClient: '${keycloakClient}',
   title: '${title}',
 };
 `;

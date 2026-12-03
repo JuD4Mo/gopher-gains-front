@@ -1,16 +1,15 @@
 import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
-import { MetricComponent } from '../../shared/components/metric.component';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
+import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
 import { SessionService } from '../../services/session.service';
 import { ExerciseSetService } from '../../services/exercise-set.service';
 import type { Exercise } from '../../models/exercise.model';
 import type { WorkoutSession } from '../../models/session.model';
 import type { ExerciseSet } from '../../models/exercise-set.model';
+import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
+import { number } from '../../shared/format';
 import { catchError, of, forkJoin } from 'rxjs';
 
 interface WeekBar { label: string; volume: number; pct: number; }
@@ -18,172 +17,137 @@ interface RecordRow { name: string; weight: string; date: string; }
 
 @Component({
   selector: 'app-progress',
-  standalone: true,
-  imports: [SectionHeadingComponent, MetricComponent, SafeHtmlPipe],
+  imports: [RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent],
   template: `
-    <div class="page animate-fade-in">
-      <app-section-heading
-        [eyebrow]="'TRAINING HISTORY · ' + year()"
-        title="Progress"
-        action="Export data"
-        (actionClick)="onExport()"
-      />
-
-      <div class="metrics">
-        <app-metric label="Total volume" [value]="totalVolumeValue()" [note]="totalVolumeNote()" [accent]="true" />
-        <app-metric label="Strength score" [value]="strengthScore()" note="Since cycle start" />
-        <app-metric label="Average session" [value]="avgSession()" note="Across all sessions" />
-        <app-metric label="Best streak" [value]="bestStreak()" note="Personal best" />
-      </div>
-
-      <section class="content-grid">
-        <div class="panel chart-panel">
-          <div class="panel-head">
-            <div>
-              <p class="eyebrow">VOLUME / WEEK</p>
-              <h2>Building steadily</h2>
-            </div>
-            <span class="chart-label"><i class="dot blue"></i> Total volume</span>
-          </div>
-          <div class="fake-chart">
-            <div class="chart-grid">
-              @for (tick of chartTicks(); track $index) { <span>{{ tick }}</span> }
-            </div>
-            <div class="bars">
-              @for (bar of weeks(); track bar.label) {
-                <div [style.height]="bar.pct + '%'"><i></i></div>
-              }
-            </div>
-          </div>
-          <div class="chart-axis">
-            @for (bar of weeks(); track bar.label) { <span>{{ bar.label }}</span> }
-          </div>
+    <div class="sheet">
+      <app-page-head title="Progress" [strip]="true" art="bars" note="Every set you logged." />
+      @if (loading()) { <app-loading /> }
+      @else {
+        @if (failed()) { <app-error message="Some of the history could not be loaded. Check that the API is running." /> }
+        <div class="figs">
+          <app-figure label="Total volume" [value]="totalVolume()" unit="kg" />
+          <app-figure label="First week shown to last" [value]="change()" />
+          <app-figure label="Average session" [value]="avgSession()" [unit]="avgSession() === '—' ? '' : 'min'" />
+          <app-figure label="Longest run" [value]="bestStreak()" [unit]="bestStreak() === 1 ? 'week' : 'weeks'" />
         </div>
-
-        <div class="panel">
-          <div class="panel-head">
+        @if (weeks().length === 0) {
+          <app-empty title="No volume yet" message="Log sets and each week becomes a bar." art="bell"><a routerLink="/sessions/new" class="btn">Start workout</a></app-empty>
+        } @else {
+          <section class="split">
             <div>
-              <p class="eyebrow">RECENT RECORDS</p>
-              <h2>New ground</h2>
+              <h2 class="shout h2">Weight per week</h2>
+              <ol class="bars">
+                @for (w of weeks(); track w.label; let last = $last) {
+                  <li><b>{{ fmt(w.volume) }}</b><i [class.last]="last" [style.height.%]="w.pct"></i><span class="note">{{ w.label }}</span></li>
+                }
+              </ol>
+              <p class="note">Kilos times reps. The date is the Monday of each week.</p>
             </div>
-          </div>
-          @if (records().length === 0) {
-            <p class="text-[13px] py-8 text-center" style="color: var(--color-muted);">No records yet — log heavier sets to set new PRs.</p>
-          } @else {
-            @for (r of records(); track r.name) {
-              <div class="record">
-                <span class="w-4 h-4 flex-shrink-0 [&>svg]:w-full [&>svg]:h-full" style="color: var(--color-gold);" [innerHTML]="icons.trophy | safeHtml" aria-hidden="true"></span>
-                <span><b>{{ r.name }}</b><small>{{ r.date }}</small></span>
-                <strong>{{ r.weight }}</strong>
+            <div>
+              <h2 class="shout h2">Best sets</h2>
+              <div class="tracks">
+                @for (r of records(); track r.name) {
+                  <div class="track"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="val">{{ r.weight }}</span><span class="sub">{{ r.date }}</span></div>
+                }
               </div>
-            }
-          }
-        </div>
-      </section>
+            </div>
+          </section>
+        }
+      }
     </div>
+  `,
+  styles: `
+    .bars { list-style: none; margin: 0 0 12px; padding: 0; display: flex; gap: clamp(5px, 1vw, 16px); height: clamp(260px, 36vw, 480px); border-bottom: 2px solid var(--ink); margin-bottom: 44px; }
+    .bars li { position: relative; flex: 1; max-width: 130px; min-width: 0; display: flex; flex-direction: column; justify-content: end; }
+    .bars b { font-stretch: 70%; font-size: clamp(15px, 1.7vw, 23px); padding-bottom: 5px; }
+    .bars i { display: block; background: var(--edge); min-height: 4px; max-height: calc(100% - 34px); }
+    .bars i.last { background: #304B37; }
+    :host-context([data-theme='dark']) .bars i.last { background: var(--ink); }
+    .bars .note { position: absolute; top: calc(100% + 8px); left: 0; font-size: 14px; white-space: nowrap; }
+    @media (max-width: 620px) { .bars .note { font-size: 12px; } .bars li:nth-child(even) .note { top: calc(100% + 24px); } }
   `,
 })
 export class ProgressPage implements OnInit {
+  private readonly auth = inject(AuthService);
   private readonly exerciseService = inject(ExerciseService);
   private readonly sessionService  = inject(SessionService);
   private readonly setService      = inject(ExerciseSetService);
-  private readonly router          = inject(Router);
   private readonly destroyRef      = inject(DestroyRef);
 
-  protected readonly icons = ICONS;
-
+  protected readonly loading = signal(true);
+  protected readonly failed = signal(false);
   protected readonly weeks        = signal<WeekBar[]>([]);
   protected readonly records      = signal<RecordRow[]>([]);
-  private sessions: WorkoutSession[] = [];
-  private sets: ExerciseSet[] = [];
+  private readonly sessions = signal<WorkoutSession[]>([]);
+  private readonly sets = signal<ExerciseSet[]>([]);
 
-  protected readonly year = computed(() => String(new Date().getFullYear()));
+  protected readonly totalVolume = computed(() => number(this.sets().reduce((a, s) => a + s.weight * s.repetitions, 0)));
 
-  protected readonly chartTicks = computed(() => {
-    if (this.weeks().length === 0) return ['0', '0', '0', '0', '0'];
-    const max = Math.max(1, ...this.weeks().map(w => w.volume));
-    const step = this.niceStep(max / 4);
-    const top = step * 4;
-    return [top, top - step, top - 2 * step, top - 3 * step, 0].map(v => this.fmtTick(v));
-  });
-
-  protected readonly totalVolumeValue = computed(() => {
-    const v = this.sets.reduce((acc, s) => acc + s.weight * s.repetitions, 0);
-    return `${Math.round(v).toLocaleString('en-US')} kg`;
-  });
-
-  protected readonly totalVolumeNote = computed(() =>
-    this.sessions.length > 0 ? `Across ${this.sessions.length} sessions` : 'No sessions yet',
-  );
-
-  protected readonly strengthScore = computed(() => {
+  protected readonly change = computed(() => {
     const bars = this.weeks();
-    if (bars.length < 2) return '+0%';
-    const first = bars[0].volume;
-    const last = bars[bars.length - 1].volume;
-    if (first <= 0) return '+0%';
-    const pct = Math.round(((last - first) / first) * 100);
-    return pct >= 0 ? `+${pct}%` : `${pct}%`;
+    if (bars.length < 2 || bars[0].volume <= 0) return '—';
+    const pct = Math.round(((bars[bars.length - 1].volume - bars[0].volume) / bars[0].volume) * 100);
+    return (pct > 0 ? '+' : '') + pct + '%';
   });
 
   protected readonly avgSession = computed(() => {
     const durations: number[] = [];
-    for (const s of this.sessions) {
+    for (const s of this.sessions()) {
       if (!s.startTime || !s.endTime) continue;
       const d = (new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 60000;
       if (!isNaN(d) && d >= 1) durations.push(d);
     }
     if (durations.length === 0) return '—';
-    return `${Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)} min`;
+    return String(Math.round(durations.reduce((a, b) => a + b, 0) / durations.length));
   });
 
   protected readonly bestStreak = computed(() => {
-    const trained = new Set<string>();
-    for (const s of this.sessions) {
+    const trained = new Set<number>();
+    for (const s of this.sessions()) {
       if (!s.startTime) continue;
       const d = new Date(s.startTime);
       if (isNaN(d.getTime())) continue;
-      trained.add(this.weekKey(d));
+      trained.add(this.weekNumber(d));
     }
-    const sorted = [...trained].sort();
+    const sorted = [...trained].sort((a, b) => a - b);
     let best = 0, run = 0, prev: number | null = null;
-    for (const key of sorted) {
-      const n = this.isoWeekOf(key);
+    for (const n of sorted) {
       if (prev !== null && n === prev + 1) run += 1;
       else run = 1;
       best = Math.max(best, run);
       prev = n;
     }
-    return best > 0 ? `${String(best).padStart(2, '0')} weeks` : '00 weeks';
+    return best;
   });
 
-  protected onExport(): void { this.router.navigateByUrl('/progress'); }
-
   ngOnInit() {
+    const userId = this.auth.me()?.id;
     forkJoin({
-      exercises: this.exerciseService.getAll({ limit: 100 }).pipe(catchError(() => of(null))),
-      sessions:  this.sessionService.getAll({ limit: 500 }).pipe(catchError(() => of(null))),
-      sets:      this.setService.getAll({ limit: 10000, order: 'desc' }).pipe(catchError(() => of(null))),
+      exercises: this.exerciseService.getAll({ limit: 1000 }).pipe(catchError(() => of(null))),
+      sessions:  this.sessionService.getAll({ userId, limit: 1000 }).pipe(catchError(() => of(null))),
+      sets:      this.setService.getAll({ userId, limit: 10000 }).pipe(catchError(() => of(null))),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         const exercises: Exercise[] = result.exercises?.data ?? [];
-        this.sessions = result.sessions?.data ?? [];
-        this.sets = result.sets?.data ?? [];
+        this.sessions.set(result.sessions?.data ?? []);
+        this.sets.set(result.sets?.data ?? []);
         this.buildWeekly();
         this.buildRecords(exercises);
+        this.failed.set(!result.exercises || !result.sessions || !result.sets);
+        this.loading.set(false);
       },
     });
   }
 
   private buildWeekly() {
     const startOf = new Map<number, number>();
-    for (const s of this.sessions) {
+    for (const s of this.sessions()) {
       if (!s.startTime) continue;
       startOf.set(s.id, new Date(s.startTime).getTime());
     }
 
     const volumeByWeek = new Map<string, number>();
-    for (const set of this.sets) {
+    for (const set of this.sets()) {
       const t = startOf.get(set.wsessionId);
       if (t === undefined) continue;
       const key = isoWeek(t);
@@ -202,7 +166,7 @@ export class ProgressPage implements OnInit {
 
   private buildRecords(exercises: Exercise[]) {
     const byExercise = new Map<number, ExerciseSet[]>();
-    for (const set of this.sets) {
+    for (const set of this.sets()) {
       const list = byExercise.get(set.exerciseId) ?? [];
       list.push(set);
       byExercise.set(set.exerciseId, list);
@@ -222,34 +186,21 @@ export class ProgressPage implements OnInit {
       const date = best.createdAt ? new Date(best.createdAt) : null;
       rows.push({
         name: ex.name,
-        weight: `${best.weight} kg`,
+        weight: `${best.weight} kg × ${best.repetitions}`,
         date: date && !isNaN(date.getTime())
           ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
           : '—',
       });
     }
-    this.records.set(rows.sort((a, b) => parseFloat(b.weight) - parseFloat(a.weight)).slice(0, 6));
+    this.records.set(rows.sort((a, b) => parseFloat(b.weight) - parseFloat(a.weight)).slice(0, 8));
   }
 
-  private niceStep(x: number): number {
-    if (x <= 0) return 1;
-    const pow = Math.pow(10, Math.floor(Math.log10(x)));
-    const n = x / pow;
-    const f = n >= 5 ? 5 : n >= 2 ? 2 : 1;
-    return f * pow;
-  }
+  protected fmt(v: number): string { return v >= 10000 ? `${Math.round(v / 1000)}k` : number(v); }
 
-  private fmtTick(v: number): string {
-    return v >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v));
-  }
-
-  private weekKey(d: Date): string {
-    return `${d.getFullYear()}-W${String(isoWeek(d.getTime())).padStart(2, '0')}`;
-  }
-
-  private isoWeekOf(key: string): number {
-    const match = key.match(/^(\d+)-W(\d+)$/);
-    return match ? Number(match[2]) : 0;
+  /** Weeks (starting Monday) since a fixed date, so consecutive weeks differ by 1 even across years. */
+  private weekNumber(d: Date): number {
+    const days = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    return Math.floor((days + 3) / 7);
   }
 }
 
@@ -265,7 +216,6 @@ function isoWeek(t: number): string {
 function weekLabel(key: string): string {
   const [year, week] = key.split('-').map(Number);
   const jan4 = new Date(year, 0, 4);
-  const d = new Date(jan4.getTime() + (week - 1) * 7 * 86400000);
-  d.setDate(d.getDate() + ((1 + 7 - d.getDay()) % 7));
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const monday = new Date(year, 0, 4 - ((jan4.getDay() + 6) % 7) + (week - 1) * 7);
+  return monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }

@@ -1,62 +1,36 @@
-import { Component, signal } from '@angular/core';
+import { Component, ElementRef, signal, viewChild } from '@angular/core';
 
+interface ConfirmOptions { title: string; message: string; confirmText?: string; onConfirm: () => void; }
+
+/** Native dialog: the browser traps focus and closes on Escape. */
 @Component({
   selector: 'app-confirm-dialog',
-  standalone: true,
   template: `
-    @if (visible()) {
-      <div
-        class="fixed inset-0 z-50 flex items-center justify-center p-4"
-        style="background-color: rgba(0,0,0,0.65);"
-        (click)="cancel()"
-        role="dialog"
-        [attr.aria-label]="title()"
-        aria-modal="true"
-      >
-        <div
-          class="w-full max-w-md rounded-none border animate-slide-up overflow-hidden"
-          style="background-color: var(--color-card); border-color: var(--color-border); box-shadow: 0 12px 40px -14px rgba(34,40,43,0.28);"
-          (click)="$event.stopPropagation()"
-        >
-          <div class="px-6 py-5" style="border-bottom: 1px solid var(--color-border);">
-            <p class="eyebrow mb-2">Confirm</p>
-            <h3 class="font-display font-semibold text-lg leading-tight" style="color: var(--color-text);">{{ title() }}</h3>
-          </div>
-          <div class="px-6 py-5">
-            <p class="text-sm" style="color: var(--color-muted);">{{ message() }}</p>
-            <div class="flex items-center justify-end gap-3 mt-6">
-              <button (click)="cancel()" class="btn-secondary">Cancel</button>
-              <button (click)="confirm()" class="btn-danger">{{ confirmText() }}</button>
-            </div>
-          </div>
+    <dialog #dlg aria-labelledby="confirm-title" (click)="$event.target === dlg && cancel()">
+      <div class="box">
+        <h2 class="shout" id="confirm-title">{{ state()?.title }}</h2>
+        <p>{{ state()?.message }}</p>
+        <div class="acts">
+          <button type="button" class="btn bad" (click)="confirm()">{{ state()?.confirmText ?? 'Confirm' }}</button>
+          <button type="button" class="btn line" (click)="cancel()">Cancel</button>
         </div>
       </div>
-    }
+    </dialog>
   `,
 })
 export class ConfirmDialogComponent {
-  private readonly state = signal<{
-    title: string;
-    message: string;
-    confirmText: string;
-    onConfirm: () => void;
-  } | null>(null);
+  private readonly dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
+  protected readonly state = signal<ConfirmOptions | null>(null);
 
-  protected readonly visible = () => this.state() !== null;
-  protected readonly title = () => this.state()?.title ?? '';
-  protected readonly message = () => this.state()?.message ?? '';
-  protected readonly confirmText = () => this.state()?.confirmText ?? 'Confirm';
-
-  open(options: { title: string; message: string; confirmText?: string; onConfirm: () => void }) {
-    this.state.set({ title: options.title, message: options.message, confirmText: options.confirmText ?? 'Confirm', onConfirm: options.onConfirm });
+  open(options: ConfirmOptions) {
+    this.state.set(options);
+    this.dlg().nativeElement.showModal();
   }
 
   protected confirm() {
     this.state()?.onConfirm();
-    this.state.set(null);
+    this.cancel();
   }
 
-  protected cancel() {
-    this.state.set(null);
-  }
+  protected cancel() { this.dlg().nativeElement.close(); }
 }

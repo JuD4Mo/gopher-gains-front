@@ -1,103 +1,102 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
-import { ToastService } from '../../shared/services/toast.service';
-import type { CreateExerciseDto, UpdateExerciseDto } from '../../models/exercise.model';
 import type { MuscleGroup } from '../../models/api-response.model';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
+import type { CreateExerciseDto } from '../../models/exercise.model';
+import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
+import { apiMessage, capital } from '../../shared/format';
+import { ToastService } from '../../shared/services/toast.service';
 
 @Component({
   selector: 'app-exercise-form',
-  standalone: true,
-  imports: [RouterLink, FormsModule, ErrorMessageComponent, SectionHeadingComponent, SafeHtmlPipe],
+  imports: [RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, LoadingComponent],
   template: `
-    <div class="page narrow animate-fade-in">
-      <app-section-heading
-        [eyebrow]="isEdit() ? 'MOVEMENT LIBRARY / EDIT' : 'MOVEMENT LIBRARY / CREATE'"
-        [title]="isEdit() ? 'Update the details.' : 'New exercise.'"
-      />
-
-      <div class="panel worksheet">
-        <app-error-message [message]="error()" />
-
-        <p class="eyebrow">01 / IDENTITY</p>
-        <label>
-          Exercise name
-          <input id="name" [(ngModel)]="form.name" name="name" required maxlength="50" placeholder="e.g. Bench press" />
-        </label>
-
-        <p class="eyebrow">02 / CLASSIFICATION</p>
-        <label>
-          Muscle group
-          <select id="muscleGroup" [(ngModel)]="form.muscleGroup" name="muscleGroup" required>
-            <option value="" disabled>Select a muscle group</option>
-            <option value="chest">Chest</option><option value="back">Back</option><option value="legs">Legs</option><option value="arms">Arms</option><option value="delts">Delts</option><option value="abs">Abs</option>
-          </select>
-        </label>
-        <label>
-          Description
-          <textarea id="description" [(ngModel)]="form.description" name="description" required rows="2" placeholder="Describe the exercise..."></textarea>
-        </label>
-        <label>
-          Execution tip
-          <textarea id="executionTip" [(ngModel)]="form.executionTip" name="executionTip" required rows="2" placeholder="How to perform this exercise correctly..."></textarea>
-        </label>
-
-        <p class="eyebrow">03 / SAVE</p>
-        <div class="form-actions">
-          <button type="submit" [disabled]="submitting()" class="button primary" (click)="onSubmit()">
-            {{ submitting() ? 'Saving...' : isEdit() ? 'Update exercise' : 'Create exercise' }}
-            <span class="w-[15px] h-[15px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowUpRight | safeHtml" aria-hidden="true"></span>
-          </button>
-          <a routerLink="/exercises" class="button">Cancel</a>
+    <div class="sheet">
+      <a routerLink="/exercises" class="back">Back to exercises</a>
+      <app-page-head [title]="!auth.isAdmin() ? name() || 'Exercise' : isEdit() ? 'Edit exercise' : 'New exercise'" />
+      @if (loading()) { <app-loading /> }
+      @else if (!auth.isAdmin()) {
+        <app-error [message]="error()" />
+        <div class="form">
+          <div class="body read">
+            <p class="note">{{ capital(muscle()) }}</p>
+            <p class="what">{{ description() }}</p>
+            <h2 class="shout h2">How to do it well</h2>
+            <p class="what">{{ tip() }}</p>
+          </div>
+          <app-plate art="bell" />
         </div>
-      </div>
+      } @else {
+        <form class="form" (ngSubmit)="onSubmit()">
+          <div class="body">
+            <app-error [message]="error()" />
+            <label class="fld"><span>Name</span><input class="in" [(ngModel)]="name" name="name" maxlength="50" /></label>
+            <fieldset><legend>Muscle group</legend>
+              <div class="pick">
+                @for (m of muscles; track m) {
+                  <label><input type="radio" name="muscle" [value]="m" [checked]="muscle() === m" (change)="muscle.set(m)" /><span>{{ capital(m) }}</span></label>
+                }
+              </div>
+            </fieldset>
+            <label class="fld"><span>Description</span><textarea class="in" rows="3" [(ngModel)]="description" name="description"></textarea></label>
+            <label class="fld"><span>How to do it well</span><textarea class="in" rows="3" [(ngModel)]="tip" name="tip"></textarea></label>
+            <div class="acts">
+              <button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create exercise' }}</button>
+              <a routerLink="/exercises" class="link">Cancel</a>
+            </div>
+          </div>
+          <app-plate art="bell" />
+        </form>
+      }
     </div>
   `,
+  styles: `.what { font-size: 20px; max-width: 60ch; white-space: pre-line; }`,
 })
 export class ExerciseFormPage implements OnInit {
+  protected readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly exerciseService = inject(ExerciseService);
   private readonly toast = inject(ToastService);
 
-  protected readonly icons = ICONS;
+  protected readonly capital = capital;
+  protected readonly muscles: MuscleGroup[] = ['chest', 'back', 'legs', 'arms', 'delts', 'abs'];
   protected readonly isEdit = signal(false);
+  protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected form: CreateExerciseDto = { name: '', description: '', executionTip: '', muscleGroup: '' as MuscleGroup };
-  private editId?: number;
+  protected readonly name = signal('');
+  protected readonly description = signal('');
+  protected readonly tip = signal('');
+  protected readonly muscle = signal<MuscleGroup | ''>('');
+  private editId = 0;
 
   ngOnInit() {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.editId = Number(id); this.isEdit.set(true);
-      this.exerciseService.getById(this.editId).subscribe({
-        next: (res) => { this.form = { name: res.data.name, description: res.data.description, executionTip: res.data.executionTip, muscleGroup: res.data.muscleGroup }; },
-        error: (err) => this.error.set(err.error?.message ?? err.message ?? 'Failed to load exercise'),
-      });
-    }
+    this.editId = Number(this.route.snapshot.paramMap.get('id'));
+    if (!this.editId) return;
+    this.isEdit.set(true);
+    this.loading.set(true);
+    this.exerciseService.getById(this.editId).subscribe({
+      next: ({ data }) => {
+        this.name.set(data.name); this.description.set(data.description);
+        this.tip.set(data.executionTip); this.muscle.set(data.muscleGroup);
+        this.loading.set(false);
+      },
+      error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
+    });
   }
 
   protected onSubmit() {
-    if (!this.form.name || !this.form.description || !this.form.executionTip || !this.form.muscleGroup) { this.error.set('All fields are required'); return; }
-    if (this.form.name.length > 50) { this.error.set('Name must not exceed 50 characters'); return; }
-    if (this.form.executionTip.length < 1) { this.error.set('Execution tip is required'); return; }
+    const muscleGroup = this.muscle();
+    if (!this.name() || !this.description() || !this.tip() || !muscleGroup) { this.error.set('All fields are required.'); return; }
+    if (this.name().length > 50) { this.error.set('The name can have up to 50 characters.'); return; }
+    const dto: CreateExerciseDto = { name: this.name(), description: this.description(), executionTip: this.tip(), muscleGroup };
     this.submitting.set(true); this.error.set(null);
-    const request = this.isEdit() ? this.exerciseService.update(this.editId!, this.form as UpdateExerciseDto) : this.exerciseService.create(this.form);
-    request.subscribe({
+    (this.isEdit() ? this.exerciseService.update(this.editId, dto) : this.exerciseService.create(dto)).subscribe({
       next: () => { this.toast.show(this.isEdit() ? 'Exercise updated' : 'Exercise created'); this.router.navigate(['/exercises']); },
-      error: (err) => { 
-        const msg = err.error?.errors?.[0]?.error 
-          ? `${err.error.errors[0].field}: ${err.error.errors[0].error}`
-          : err.error?.message ?? err.message ?? 'Failed to save exercise';
-        this.error.set(msg); 
-        this.submitting.set(false); 
-      },
+      error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
     });
   }
 }

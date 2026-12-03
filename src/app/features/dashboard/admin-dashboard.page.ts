@@ -1,135 +1,102 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
 import { ExerciseService } from '../../services/exercise.service';
 import { RoutineService } from '../../services/routine.service';
-import { UserService } from '../../services/user.service';
 import { SessionService } from '../../services/session.service';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
-import { MetricComponent } from '../../shared/components/metric.component';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
-import { catchError, of, forkJoin } from 'rxjs';
+import { UserService } from '../../services/user.service';
 import type { WorkoutSession } from '../../models/session.model';
-
-interface ActivityItem {
-  label: string;
-  time: string;
-  live: boolean;
-}
+import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
+import { ago, pad } from '../../shared/format';
 
 @Component({
   selector: 'app-admin-dashboard',
-  standalone: true,
-  imports: [RouterLink, SectionHeadingComponent, MetricComponent, SafeHtmlPipe],
+  imports: [RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent],
   template: `
-    <div class="page animate-fade-in">
-      <app-section-heading eyebrow="ADMIN / SYSTEM OVERVIEW" title="Keep the gains moving." action="Settings" (actionClick)="go('/assignments')" />
-
-      <div class="metrics">
-        <app-metric label="Active members" [value]="users()" note="Registered members" [accent]="true" />
-        <app-metric label="Sessions this week" [value]="sessionsWeek()" note="Across all members" />
-        <app-metric label="Exercise library" [value]="exercises()" note="In the catalog" />
-        <app-metric label="System status" value="Operational" note="All systems normal" />
-      </div>
-
-      <div class="admin-grid">
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <p class="eyebrow">RECENT ACTIVITY</p>
-              <h2>What is happening</h2>
-            </div>
-            <a [routerLink]="'/sessions'" class="icon-button" aria-label="All sessions">
-              <span class="w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.more | safeHtml" aria-hidden="true"></span>
-            </a>
-          </div>
-
-          @if (activityFeed().length === 0) {
-            <p class="text-[13px] py-10 text-center" style="color: var(--color-muted);">No sessions logged yet.</p>
-          } @else {
-            @for (item of activityFeed(); track item.label + item.time) {
-              <div class="activity-row">
-                <span class="activity-icon" [class.red]="item.live">
-                  <span class="w-[15px] h-[15px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="(item.live ? icons.trophy : icons.check) | safeHtml" aria-hidden="true"></span>
-                </span>
-                <span><b>{{ item.label }}</b><small>{{ item.time }}</small></span>
-                <span class="w-4 h-4 flex-shrink-0 [&>svg]:w-full [&>svg]:h-full" style="color: var(--color-muted);" [innerHTML]="icons.chevronRight | safeHtml" aria-hidden="true"></span>
+    <div class="sheet">
+      <app-page-head title="Overview" [strip]="true" art="hexes" note="Everything stored in Gopher Gains right now.">
+        <a routerLink="/assignments" class="btn">Assign routines</a>
+      </app-page-head>
+      @if (loading()) { <app-loading /> }
+      @else {
+        @if (failed()) { <app-error message="Some figures could not be loaded. Check that the API is running." /> }
+        <div class="figs">
+          <app-figure label="Sessions this week" [value]="show(sessionsWeek())" />
+          <app-figure label="Members" [value]="show(users())" />
+          <app-figure label="Exercises" [value]="show(exercises())" />
+          <app-figure label="Routines" [value]="show(routines())" />
+        </div>
+        <section class="split">
+          <div>
+            <div class="between"><h2 class="shout h2">Latest</h2><a routerLink="/sessions" class="link">All sessions</a></div>
+            @if (recent().length === 0) { <app-empty title="Silence" message="No sessions logged yet." art="bell" /> }
+            @else {
+              <div class="tracks">
+                @for (s of recent(); track s.id; let i = $index) {
+                  <a class="track" [routerLink]="['/sessions', s.id]">
+                    <span class="no">{{ pad(i + 1) }}</span>
+                    <span class="ttl name">{{ s.observations || 'Workout session' }}</span>
+                    <span class="dots"></span>
+                    @if (s.status === 'in_progress') { <span class="live">Open</span> }
+                    <span class="sub">{{ ago(s.startTime) }}</span>
+                  </a>
+                }
               </div>
             }
-          }
-        </div>
-
-        <div class="panel system-panel">
-          <span class="w-[25px] h-[25px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.shieldCheck | safeHtml" aria-hidden="true"></span>
-          <p class="eyebrow">SYSTEM STATUS</p>
-          <h2>Everything is<br />running smoothly.</h2>
-          <span class="status"><i></i> Operational</span>
-        </div>
-      </div>
+          </div>
+          <div>
+            <h2 class="shout h2">Add</h2>
+            <div class="tracks">
+              @for (l of links; track l.to) { <a class="track" [routerLink]="l.to"><span class="ttl name">{{ l.label }}</span></a> }
+            </div>
+          </div>
+        </section>
+      }
     </div>
   `,
 })
 export class AdminDashboardPage implements OnInit {
   private readonly exerciseService = inject(ExerciseService);
-  private readonly routineService  = inject(RoutineService);
-  private readonly userService     = inject(UserService);
-  private readonly sessionService  = inject(SessionService);
-  private readonly router          = inject(Router);
+  private readonly routineService = inject(RoutineService);
+  private readonly userService = inject(UserService);
+  private readonly sessionService = inject(SessionService);
 
-  protected readonly icons = ICONS;
-  protected readonly users        = signal(0);
-  protected readonly exercises    = signal(0);
-  protected readonly routines     = signal(0);
-  protected readonly sessionsWeek = signal(0);
-  protected readonly activityFeed = signal<ActivityItem[]>([]);
+  protected readonly pad = pad;
+  protected readonly ago = ago;
+  protected readonly links = [
+    { label: 'Member', to: '/users/new' }, { label: 'Exercise', to: '/exercises/new' },
+    { label: 'Routine', to: '/routines/new' }, { label: 'Session', to: '/sessions/new' },
+  ];
+  protected readonly loading = signal(true);
+  protected readonly failed = signal(false);
+  protected readonly users = signal<number | null>(null);
+  protected readonly exercises = signal<number | null>(null);
+  protected readonly routines = signal<number | null>(null);
+  private readonly sessions = signal<WorkoutSession[] | null>(null);
+  protected readonly recent = computed(() => (this.sessions() ?? []).slice(0, 8));
+  protected readonly sessionsWeek = computed(() => {
+    const list = this.sessions();
+    if (!list) return null;
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    return list.filter((s) => { const d = new Date(s.startTime); return d >= monday && d <= now; }).length;
+  });
 
-  protected readonly recentSessions = signal<WorkoutSession[]>([]);
-
-  protected go(url: string): void { this.router.navigateByUrl(url); }
+  protected show(n: number | null): string { return n === null ? '?' : String(n); }
 
   ngOnInit() {
     forkJoin({
-      sessions:  this.sessionService.getAll({ limit: 100 }).pipe(catchError(() => of(null))),
-      users:     this.userService.getAll({ limit: 1 }).pipe(catchError(() => of(null))),
+      sessions: this.sessionService.getAll({ limit: 100 }).pipe(catchError(() => of(null))),
+      users: this.userService.getAll({ limit: 1 }).pipe(catchError(() => of(null))),
       exercises: this.exerciseService.getAll({ limit: 1 }).pipe(catchError(() => of(null))),
-      routines:  this.routineService.getAll({ limit: 1 }).pipe(catchError(() => of(null))),
-    }).subscribe({
-      next: (result) => {
-        const sessions: WorkoutSession[] = result.sessions?.data ?? [];
-        this.recentSessions.set(sessions);
-        this.users.set(result.users?.meta?.totalCount ?? 0);
-        this.exercises.set(result.exercises?.meta?.totalCount ?? 0);
-        this.routines.set(result.routines?.meta?.totalCount ?? 0);
-        this.sessionsWeek.set(sessions.filter(s => this.isThisWeek(s.startTime)).length);
-        this.buildActivity(sessions);
-      },
+      routines: this.routineService.getAll({ limit: 1 }).pipe(catchError(() => of(null))),
+    }).subscribe((r) => {
+      this.sessions.set(r.sessions?.data ?? null);
+      this.users.set(r.users?.meta?.totalCount ?? null);
+      this.exercises.set(r.exercises?.meta?.totalCount ?? null);
+      this.routines.set(r.routines?.meta?.totalCount ?? null);
+      this.failed.set(!r.sessions || !r.users || !r.exercises || !r.routines);
+      this.loading.set(false);
     });
-  }
-
-  private isThisWeek(value: string): boolean {
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return false;
-    const now = new Date();
-    const idx = now.getDay() === 0 ? 6 : now.getDay() - 1;
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - idx);
-    start.setHours(0, 0, 0, 0);
-    return d >= start && d <= now;
-  }
-
-  private buildActivity(sessions: WorkoutSession[]): void {
-    const feed: ActivityItem[] = [];
-    for (const s of sessions) {
-      if (!s.startTime) continue;
-      const d = new Date(s.startTime);
-      if (isNaN(d.getTime())) continue;
-      const mins = Math.max(1, Math.round((Date.now() - d.getTime()) / 60000));
-      const time = mins < 60 ? `${mins} minutes ago` : `${Math.round(mins / 60)} hours ago`;
-      feed.push({
-        label: `${s.observations || 'Workout session'} ${s.status === 'finished' ? 'completed' : 'started'}`,
-        time,
-        live: s.status === 'in_progress',
-      });
-    }
-    this.activityFeed.set(feed.slice(0, 6));
   }
 }

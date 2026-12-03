@@ -2,14 +2,14 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import type { ApiResponse } from '../models/api-response.model';
-import type { ExerciseSet, CreateExerciseSetDto, UpdateExerciseSetDto } from '../models/exercise-set.model';
+import type { ExerciseSet, CreateExerciseSetDto, UpdateExerciseSetDto, SetProgress } from '../models/exercise-set.model';
 
 @Injectable({ providedIn: 'root' })
 export class ExerciseSetService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/sets`;
 
-  getAll(params?: { wsessionId?: number; exerciseId?: number; order?: string; limit?: number; page?: number }) {
+  getAll(params?: { userId?: number; wsessionId?: number; exerciseId?: number; order?: string; limit?: number; page?: number }) {
     let httpParams = new HttpParams();
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
@@ -21,6 +21,10 @@ export class ExerciseSetService {
 
   getById(id: number) {
     return this.http.get<ApiResponse<ExerciseSet>>(`${this.baseUrl}/getById/${id}`);
+  }
+
+  getProgress(params: { userId: number; exerciseId: number; step: number; specificDate: string }) {
+    return this.http.get<ApiResponse<SetProgress>>(`${this.baseUrl}/progress`, { params });
   }
 
   create(dto: CreateExerciseSetDto) {

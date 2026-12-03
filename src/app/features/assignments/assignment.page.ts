@@ -1,78 +1,57 @@
-import { Component, inject, signal, OnInit, DestroyRef } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { RoutineService } from '../../services/routine.service';
 import { UserRoutineService } from '../../services/user-routine.service';
 import { UserService } from '../../services/user.service';
-import { RoutineService } from '../../services/routine.service';
-import { ToastService } from '../../shared/services/toast.service';
-import type { User } from '../../models/user.model';
 import type { Routine } from '../../models/routine.model';
 import type { UserRoutine } from '../../models/user-routine.model';
-import { catchError, of } from 'rxjs';
+import type { User } from '../../models/user.model';
+import { ErrorComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
+import { apiMessage, fullDate } from '../../shared/format';
+import { ToastService } from '../../shared/services/toast.service';
 
 @Component({
   selector: 'app-assignment',
-  standalone: true,
-  imports: [FormsModule, ErrorMessageComponent, SectionHeadingComponent],
+  imports: [RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent],
   template: `
-    <div class="page animate-fade-in">
-      <app-section-heading eyebrow="ADMIN / RELATIONSHIPS / ACTIVE" title="Assignments." />
-
-      <div class="content-grid">
-        <section class="assignment-grid" style="grid-column: span 2;">
-          @if (assignments().length === 0) {
-            <div class="panel">
-              <span class="index-num">00</span>
-              <p class="eyebrow">NO ACTIVE ASSIGNMENTS</p>
-              <h2>Start assigning.</h2>
-              <small class="mono">Link a user to a routine from the panel on the right.</small>
-            </div>
-          } @else {
-            @for (a of assignments(); track a.userId + '-' + a.routineId; let i = $index) {
-              <div class="panel">
-                <span class="index-num">{{ pad(i + 1) }}</span>
-                <p class="eyebrow">USER</p>
-                <h2>{{ userNames()[a.userId] ?? 'User #' + a.userId }}</h2>
-                <div class="assignment-arrow">&#8595;</div>
-                <p class="eyebrow">ROUTINE</p>
-                <strong class="assignment-routine">{{ routineNames()[a.routineId] ?? 'Routine #' + a.routineId }}</strong>
-                <small class="mono">ACTIVE</small>
-              </div>
-            }
-          }
-        </section>
-
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <p class="eyebrow">ASSIGN</p>
-              <h2>Assign routine</h2>
-            </div>
-          </div>
-          <div class="p-6 grid gap-4">
-            <app-error-message [message]="error()" />
-
-            <div class="form-row">
-              <label class="field-label" for="assign-user">User</label>
-              <select id="assign-user" [(ngModel)]="selectedUserId" class="input">
-                <option value="0" disabled>Select user</option>
-                @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }}</option> }
-              </select>
-            </div>
-            <div class="form-row">
-              <label class="field-label" for="assign-routine">Routine</label>
-              <select id="assign-routine" [(ngModel)]="selectedRoutineId" class="input">
-                <option value="0" disabled>Select routine</option>
-                @for (r of routines(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> }
-              </select>
-            </div>
-            <button (click)="assign()" [disabled]="submitting()" class="btn-primary w-full mt-1">{{ submitting() ? 'Assigning...' : 'Assign' }}</button>
-          </div>
+    <div class="sheet">
+      <app-page-head title="Assignments" [strip]="true" art="halves" note="Give a member a routine." />
+      <form class="give on-field" (ngSubmit)="assign()">
+        <app-plate art="web" />
+        <app-error [message]="error()" />
+        <div class="say shout">
+          <span>Give</span>
+          <label><span class="sr">Member</span>
+            <select class="in" [ngModel]="userId()" (ngModelChange)="onUser($event)" name="user">
+              <option [ngValue]="0" disabled>who?</option>
+              @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }}</option> }
+            </select></label>
+          <label><span class="sr">Routine</span>
+            <select class="in" [(ngModel)]="routineId" name="routine">
+              <option [ngValue]="0" disabled>which routine?</option>
+              @for (r of routines(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> }
+            </select></label>
         </div>
-      </div>
+        <div class="acts"><button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Assigning' : 'Assign' }}</button></div>
+      </form>
+
+      @if (person(); as p) {
+        <h2 class="shout h2 ttl2">{{ p.name }} has</h2>
+        <div class="tracks">
+          @for (a of assignments(); track a.routineId) {
+            <a class="track" [routerLink]="['/routines', a.routineId]"><span class="ttl name">{{ routineName(a.routineId) }}</span><span class="dots"></span><span class="sub">since {{ fullDate(a.assignedAt) }}</span></a>
+          } @empty { <p class="note" style="padding: 18px 0">No routines yet.</p> }
+        </div>
+      } @else { <p class="note ttl2">Choose a member to see the routines they already have.</p> }
     </div>
+  `,
+  styles: `
+    .give { position: relative; isolation: isolate; overflow: hidden; background: var(--field); color: var(--on-field); display: grid; gap: 30px; padding: clamp(22px, 3.4vw, 54px); margin-left: calc(var(--gut) * -1); }
+    .give .plate { position: absolute; z-index: -1; right: -5%; top: 50%; translate: 0 -50%; width: 54%; scale: -1 1; background: var(--on-field); opacity: .5; }
+    .say { max-width: 900px; }
+    .ttl2 { padding-top: 54px; }
   `,
 })
 export class AssignmentPage implements OnInit {
@@ -82,47 +61,40 @@ export class AssignmentPage implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly fullDate = fullDate;
   protected readonly users = signal<User[]>([]);
   protected readonly routines = signal<Routine[]>([]);
   protected readonly assignments = signal<UserRoutine[]>([]);
-  protected readonly userNames = signal<Record<number, string>>({});
-  protected readonly routineNames = signal<Record<number, string>>({});
   protected readonly error = signal<string | null>(null);
   protected readonly submitting = signal(false);
+  protected readonly userId = signal(0);
+  protected readonly routineId = signal(0);
+  protected readonly person = computed(() => this.users().find((u) => u.id === this.userId()));
 
-  protected selectedUserId = 0;
-  protected selectedRoutineId = 0;
-
-  protected pad(n: number): string { return String(n).padStart(2, '0'); }
+  protected routineName(id: number): string { return this.routines().find((r) => r.id === id)?.name ?? `Routine ${id}`; }
 
   ngOnInit() {
-    this.loadUsers();
-    this.loadRoutines();
-    this.loadAssignments();
+    const fail = (err: Parameters<typeof apiMessage>[0]) => this.error.set(apiMessage(err));
+    this.userService.getAll({ limit: 100 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (r) => this.users.set(r.data), error: fail });
+    this.routineService.getAll({ limit: 100 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (r) => this.routines.set(r.data), error: fail });
   }
 
-  private loadUsers() {
-    this.userService.getAll({ limit: 100 }).pipe(takeUntilDestroyed(this.destroyRef), catchError(() => of(null))).subscribe({
-      next: (res) => { if (res) { this.users.set(res.data); const n: Record<number, string> = {}; for (const u of res.data) n[u.id] = `${u.name} ${u.lastName}`; this.userNames.set(n); } },
+  protected onUser(id: number) { this.userId.set(id); this.assignments.set([]); this.load(); }
+
+  private load() {
+    const id = this.userId();
+    this.userRoutineService.getByUser(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res) => { if (id === this.userId()) this.assignments.set(res.data); },
+      error: (err) => this.error.set(apiMessage(err)),
     });
-  }
-
-  private loadRoutines() {
-    this.routineService.getAll({ limit: 100 }).pipe(takeUntilDestroyed(this.destroyRef), catchError(() => of(null))).subscribe({
-      next: (res) => { if (res) { this.routines.set(res.data); const n: Record<number, string> = {}; for (const r of res.data) n[r.id] = r.name; this.routineNames.set(n); } },
-    });
-  }
-
-  private loadAssignments(userId?: number) {
-    this.userRoutineService.getByUser(userId ?? this.selectedUserId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (res) => this.assignments.set(res.data), error: () => {} });
   }
 
   protected assign() {
-    if (!this.selectedUserId || !this.selectedRoutineId) { this.error.set('Please select both a user and a routine'); return; }
+    if (!this.userId() || !this.routineId()) { this.error.set('Choose a member and a routine.'); return; }
     this.submitting.set(true); this.error.set(null);
-    this.userRoutineService.assign({ userId: this.selectedUserId, routineId: this.selectedRoutineId }).subscribe({
-      next: () => { this.toast.show('Routine assigned'); this.loadAssignments(this.selectedUserId); this.submitting.set(false); },
-      error: (err) => { this.error.set(err.error?.message ?? err.message); this.submitting.set(false); },
+    this.userRoutineService.assign({ userId: this.userId(), routineId: this.routineId() }).subscribe({
+      next: () => { this.toast.show('Routine assigned'); this.submitting.set(false); this.load(); },
+      error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
     });
   }
 }

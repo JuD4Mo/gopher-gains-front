@@ -1,202 +1,105 @@
-import { Component, inject, signal, input, computed, OnInit, output } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
-import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { EmptyStateComponent } from '../../shared/components/empty-state.component';
-import { FilterTabsComponent } from '../../shared/components/filter-tabs.component';
-import { SearchFieldComponent } from '../../shared/components/search-field.component';
+import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { catchError, forkJoin, of } from 'rxjs';
+import { RoutineExerciseService } from '../../services/routine-exercise.service';
 import { RoutineService } from '../../services/routine.service';
 import { UserRoutineService } from '../../services/user-routine.service';
-import { RoutineExerciseService } from '../../services/routine-exercise.service';
-import { ToastService } from '../../shared/services/toast.service';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
 import type { Routine } from '../../models/routine.model';
-import { catchError, of, forkJoin } from 'rxjs';
+import { ErrorComponent, FindComponent, LoadingComponent, SleeveComponent, TabsComponent } from '../../shared/components/ui';
+import { apiMessage } from '../../shared/format';
+import { ToastService } from '../../shared/services/toast.service';
 
-interface RoutineWithExerciseCount extends Routine {
-  exerciseCount: number;
-}
+interface RoutineWithCount extends Routine { count: number; }
 
 @Component({
   selector: 'app-routine-selection-modal',
-  standalone: true,
-  imports: [FormsModule, LoadingSpinnerComponent, ErrorMessageComponent, EmptyStateComponent, FilterTabsComponent, SearchFieldComponent, SafeHtmlPipe],
+  imports: [LoadingComponent, ErrorComponent, TabsComponent, FindComponent, SleeveComponent],
   template: `
-    <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" (click)="onClose()">
-      <div class="panel w-full max-w-2xl max-h-[90vh] overflow-y-auto" (click)="$event.stopPropagation()">
-        <div class="panel-head">
-          <div>
-            <p class="eyebrow">NEW SESSION</p>
-            <h2>Select a routine</h2>
+    <dialog #dlg aria-labelledby="pick-title" (click)="$event.target === dlg && close()">
+      <div class="box lg">
+        <div class="between"><h2 class="shout" id="pick-title">Pick a routine</h2><button type="button" class="link" (click)="close()">Close</button></div>
+        <app-error [message]="error()" />
+        @if (loading()) { <app-loading /> }
+        @else {
+          <div class="bar">
+            <app-tabs [options]="tabs" [selected]="tab()" (selectedChange)="tab.set($event)" />
+            @if (tab() === 'All routines') { <app-find [query]="query()" placeholder="Search routines" (queryChange)="query.set($event)" /> }
           </div>
-          <button class="icon-button" (click)="onClose()" aria-label="Close">
-            <span class="w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.close | safeHtml"></span>
-          </button>
-        </div>
-
-        <div class="p-6">
-          <app-error-message [message]="error()" />
-
-          @if (loading()) {
-            <app-loading-spinner size="lg" />
-          } @else {
-            <div class="toolbar">
-              <app-filter-tabs [options]="['Suggested', 'All routines']" [selected]="activeTab()" (selectedChange)="activeTab.set($event)" />
-            </div>
-
-            @if (activeTab() === 'All routines') {
-              <div class="mb-4">
-                <app-search-field [query]="searchQuery()" placeholder="Search routines..." (queryChange)="searchQuery.set($event)" />
-              </div>
-            }
-
-            @if (activeTab() === 'Suggested' && suggestedRoutines().length === 0) {
-              <app-empty-state [icon]="icons.emptyBox" title="No suggested routines" message="All routines will appear in All Routines tab." />
-            } @else if (activeTab() === 'All routines' && filteredRoutines().length === 0) {
-              <app-empty-state [icon]="icons.emptyBox" title="No routines found" message="Try adjusting your search or create a new routine." />
-            } @else {
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-px rounded-none overflow-hidden" style="background-color: var(--color-border);">
-                @for (routine of visibleRoutines(); track routine.id) {
-                  <button
-                    (click)="selectRoutine(routine)"
-                    [disabled]="assigning()"
-                    class="group text-left p-4 transition-all disabled:opacity-50" style="background-color: var(--color-card);"
-                  >
-                    <div class="flex items-start justify-between gap-2 mb-2">
-                      <h3 class="font-display font-semibold tracking-tight text-[15px] group-hover:text-[var(--color-accent)] transition-colors">{{ routine.name }}</h3>
-                      <em class="tag flex-shrink-0" [class.red]="routine.type === 'customized'">{{ routine.type === 'default' ? 'Default' : 'Customized' }}</em>
-                    </div>
-                    @if (routine.description) {
-                      <p class="text-xs leading-relaxed mb-3 line-clamp-2" style="color: var(--color-muted);">{{ routine.description }}</p>
-                    }
-                    <div class="flex items-center gap-1.5 text-xs font-mono" style="color: var(--color-faint);">
-                      <span class="w-3.5 h-3.5 [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.exercises | safeHtml"></span>
-                      {{ routine.exerciseCount }} exercises
-                    </div>
-                  </button>
-                }
-              </div>
-            }
-          }
-        </div>
+          <div class="grid2">
+            @for (r of visible(); track r.id) {
+              <button type="button" [disabled]="assigning()" (click)="choose(r)">
+                <app-sleeve [seed]="r.id" [title]="r.name" />
+                <span class="note">{{ r.count }} {{ r.count === 1 ? 'exercise' : 'exercises' }}, {{ r.type }}</span>
+              </button>
+            } @empty { <p class="note">{{ tab() === 'Suggested' ? 'No routines assigned to this person. Look in All routines.' : 'No routines found.' }}</p> }
+          </div>
+        }
       </div>
-    </div>
+    </dialog>
+  `,
+  styles: `
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 44%), 1fr)); gap: 24px; }
+    .grid2 button { text-align: left; display: grid; gap: 8px; align-content: start; }
+    .grid2 button:hover .note { color: var(--ink); text-decoration: underline; }
   `,
 })
-export class RoutineSelectionModalComponent implements OnInit {
+export class RoutineSelectionModalComponent {
   private readonly routineService = inject(RoutineService);
   private readonly userRoutineService = inject(UserRoutineService);
   private readonly routineExerciseService = inject(RoutineExerciseService);
   private readonly toast = inject(ToastService);
-
-  protected readonly icons = ICONS;
+  private readonly dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
 
   readonly userId = input.required<number>();
+  readonly routineSelected = output<Routine>();
 
-  protected readonly routineSelected = output<Routine | null>();
-  protected readonly loading = signal(true);
+  protected readonly tabs = ['Suggested', 'All routines'];
+  protected readonly tab = signal('Suggested');
+  protected readonly query = signal('');
+  protected readonly loading = signal(false);
   protected readonly assigning = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly activeTab = signal('Suggested');
-  protected readonly searchQuery = signal('');
+  private readonly all = signal<RoutineWithCount[]>([]);
+  private readonly assigned = signal<Set<number>>(new Set());
 
-  protected readonly allRoutines = signal<RoutineWithExerciseCount[]>([]);
-  protected readonly suggestedRoutines = signal<RoutineWithExerciseCount[]>([]);
-
-  protected readonly filteredRoutines = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    if (!q) return this.allRoutines();
-    return this.allRoutines().filter(r => r.name.toLowerCase().includes(q) || (r.description ?? '').toLowerCase().includes(q));
+  protected readonly visible = computed(() => {
+    if (this.tab() === 'Suggested') return this.all().filter((r) => this.assigned().has(r.id)).slice(0, 4);
+    const q = this.query().trim().toLowerCase();
+    return this.all().filter((r) => !q || r.name.toLowerCase().includes(q) || (r.description ?? '').toLowerCase().includes(q));
   });
 
-  protected readonly visibleRoutines = computed(() =>
-    this.activeTab() === 'Suggested' ? this.suggestedRoutines() : this.filteredRoutines(),
-  );
-
-  private readonly assignedRoutineIds = signal<Set<number>>(new Set());
-
-  ngOnInit() {
-    this.loadUserRoutines();
-  }
-
-  private loadUserRoutines() {
+  open() {
+    this.error.set(null); this.query.set(''); this.loading.set(true);
+    this.dlg().nativeElement.showModal();
     const uid = this.userId();
-    if (!uid) {
-      this.loadRoutines();
-      return;
-    }
-    this.userRoutineService.getByUser(uid).pipe(catchError(() => of(null))).subscribe({
-      next: (res) => {
-        if (res?.data) {
-          this.assignedRoutineIds.set(new Set(res.data.map((r) => r.routineId)));
+    forkJoin({
+      routines: this.routineService.getAll({ limit: 100 }),
+      mine: uid ? this.userRoutineService.getByUser(uid).pipe(catchError(() => of(null))) : of(null),
+    }).subscribe({
+      next: ({ routines, mine }) => {
+        this.assigned.set(new Set((mine?.data ?? []).map((m) => m.routineId)));
+        this.tab.set(this.assigned().size ? 'Suggested' : 'All routines');
+        this.all.set(routines.data.map((r) => ({ ...r, count: 0 })));
+        this.loading.set(false);
+        for (const r of routines.data) {
+          this.routineExerciseService.getByRoutine(r.id).pipe(catchError(() => of(null))).subscribe((res) =>
+            this.all.update((list) => list.map((x) => (x.id === r.id ? { ...x, count: res?.data?.length ?? 0 } : x))));
         }
-        this.loadRoutines();
       },
-      error: () => this.loadRoutines(),
+      error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
     });
   }
 
-  private loadRoutines() {
-    this.loading.set(true);
-    this.routineService.getAll({ limit: 100 }).pipe(catchError(() => of(null))).subscribe({
-      next: (res) => {
-        if (!res?.data) {
-          this.loading.set(false);
-          return;
-        }
+  protected close() { this.dlg().nativeElement.close(); }
 
-        const routines = res.data;
-        const requests = routines.map((r) =>
-          this.routineExerciseService.getByRoutine(r.id).pipe(catchError(() => of(null)))
-        );
-
-        forkJoin(requests).subscribe({
-          next: (exerciseResults) => {
-            const routinesWithCounts: RoutineWithExerciseCount[] = routines.map((r, i) => ({
-              ...r,
-              exerciseCount: exerciseResults[i]?.data?.length ?? 0,
-            }));
-
-            const assigned = this.assignedRoutineIds();
-            this.allRoutines.set(routinesWithCounts);
-            this.suggestedRoutines.set(routinesWithCounts.filter((r) => assigned.has(r.id)).slice(0, 4));
-            this.loading.set(false);
-          },
-        });
-      },
-    });
-  }
-
-  protected selectRoutine(routine: Routine) {
-    if (this.assignedRoutineIds().has(routine.id)) {
-      this.routineSelected.emit(routine);
-      return;
-    }
-
+  protected choose(r: Routine) {
     const uid = this.userId();
-    if (!uid) {
-      this.routineSelected.emit(routine);
-      return;
-    }
-
-    this.assigning.set(true);
-    this.error.set(null);
-
-    this.userRoutineService.assign({ userId: uid, routineId: routine.id }).subscribe({
-      next: () => {
-        this.toast.show('Routine assigned!');
-        this.routineSelected.emit(routine);
-        this.assigning.set(false);
-      },
-      error: (err) => {
-        this.error.set(err.error?.message ?? err.message);
-        this.assigning.set(false);
-      },
+    if (!uid || this.assigned().has(r.id)) { this.done(r); return; }
+    this.assigning.set(true); this.error.set(null);
+    this.userRoutineService.assign({ userId: uid, routineId: r.id }).subscribe({
+      next: () => { this.toast.show('Routine assigned'); this.assigning.set(false); this.done(r); },
+      error: (err) => { this.error.set(apiMessage(err)); this.assigning.set(false); },
     });
   }
 
-  protected onClose() {
-    this.routineSelected.emit(null);
-  }
+  private done(r: Routine) { this.routineSelected.emit(r); this.close(); }
 }

@@ -1,105 +1,69 @@
-import { Component, inject, signal, OnInit, DestroyRef } from '@angular/core';
-import { RouterLink, Router } from '@angular/router';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner.component';
-import { EmptyStateComponent } from '../../shared/components/empty-state.component';
-import { PaginationComponent } from '../../shared/components/pagination.component';
-import { ErrorMessageComponent } from '../../shared/components/error-message.component';
-import { FilterTabsComponent } from '../../shared/components/filter-tabs.component';
-import { SectionHeadingComponent } from '../../shared/components/section-heading.component';
+import { RouterLink } from '@angular/router';
 import { RoutineService } from '../../services/routine.service';
-import type { Routine } from '../../models/routine.model';
 import type { PaginationMeta } from '../../models/api-response.model';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
+import type { Routine } from '../../models/routine.model';
+import { PaginationComponent } from '../../shared/components/pagination.component';
+import { EmptyComponent, ErrorComponent, LoadingComponent, PageHeadComponent, SleeveComponent, TabsComponent } from '../../shared/components/ui';
+import { apiMessage } from '../../shared/format';
 
 @Component({
   selector: 'app-routine-list',
-  standalone: true,
-  imports: [
-    RouterLink, SafeHtmlPipe, LoadingSpinnerComponent, EmptyStateComponent,
-    PaginationComponent, ErrorMessageComponent, FilterTabsComponent, SectionHeadingComponent,
-  ],
+  imports: [RouterLink, PageHeadComponent, TabsComponent, SleeveComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent],
   template: `
-    <div class="page animate-fade-in">
-      <app-section-heading
-        [eyebrow]="'PROGRAMS / TRAINING CHAPTERS · ' + totalCount() + ' TOTAL'"
-        title="Routines."
-        action="Create routine"
-        (actionClick)="go('/routines/new')"
-      />
-
-      <div class="toolbar">
-        <span class="mono uppercase">Filter</span>
-        <div class="flex-1"></div>
-        <app-filter-tabs [options]="typeOptions" [selected]="typeFilter" (selectedChange)="onType($event)" />
-      </div>
-
-      @if (loading()) { <app-loading-spinner /> }
-      @else if (error()) { <app-error-message [message]="error()" /> }
+    <div class="sheet">
+      <app-page-head title="Routines" art="hexes" [note]="total() + (total() === 1 ? ' routine.' : ' routines.') + ' Each keeps its own cover.'">
+        <a routerLink="/routines/new" class="btn">New routine</a>
+      </app-page-head>
+      <div class="bar"><app-tabs label="Type" [options]="types" [selected]="type()" (selectedChange)="onType($event)" /></div>
+      @if (loading()) { <app-loading /> }
+      @else if (error()) { <app-error [message]="error()" /> }
       @else if (routines().length === 0) {
-        <div class="panel">
-          <app-empty-state [icon]="icons.emptyBox" title="No routines yet" message="Create your first routine to get started." />
-        </div>
+        <app-empty title="Empty crate" [message]="type() === 'All' ? 'Create a routine to fill it.' : 'No routines of this type.'" art="flower"><a routerLink="/routines/new" class="btn">New routine</a></app-empty>
       } @else {
-        <div class="routine-list">
+        <div class="crate">
           @for (r of routines(); track r.id) {
-            <a class="routine-row" [routerLink]="['/routines', r.id]">
-              <span class="index-num">{{ pad(r.id) }}</span>
-              <span>
-                <b>{{ r.name }}</b>
-                <small>{{ r.description }}</small>
-              </span>
-              <strong>{{ frequencyLabel(r.frequency) }}</strong>
-              <span class="w-[18px] h-[18px] flex-shrink-0 [&>svg]:w-full [&>svg]:h-full" style="color: var(--color-muted);" [innerHTML]="icons.chevronRight | safeHtml" aria-hidden="true"></span>
+            <a [routerLink]="['/routines', r.id]">
+              <app-sleeve [seed]="r.id" [title]="r.name" />
+              <span class="cap"><span class="note">{{ r.description }}</span><b>{{ r.frequency }} / week</b></span>
             </a>
           }
         </div>
-        <div class="pt-5">
-          <app-pagination [meta]="pagination()" (pageChange)="onPageChange($event)" />
-        </div>
+        <app-pagination [meta]="pagination()" (pageChange)="onPage($event)" />
       }
     </div>
   `,
+  styles: `.cap .note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } app-pagination { display: block; padding-top: 30px; }`,
 })
 export class RoutineListPage implements OnInit {
   private readonly routineService = inject(RoutineService);
-  private readonly router          = inject(Router);
-  private readonly destroyRef      = inject(DestroyRef);
+  private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly icons        = ICONS;
-  protected readonly typeOptions  = ['All', 'Default', 'Customized'];
-
-  protected readonly routines     = signal<Routine[]>([]);
-  protected readonly loading      = signal(true);
-  protected readonly error        = signal<string | null>(null);
-  protected readonly pagination   = signal<PaginationMeta>({ page: 1, perPage: 10, pageCount: 0, totalCount: 0 });
-  protected readonly totalCount   = signal(0);
-
-  protected typeFilter = 'All';
-  private currentPage = 1;
-
-  protected go(url: string): void { this.router.navigateByUrl(url); }
-  protected pad(id: number): string { return String(id).padStart(2, '0'); }
-  protected frequencyLabel(frequency: number): string { return String(frequency).padStart(2, '0') + ' DAYS'; }
+  protected readonly types = ['All', 'Default', 'Customized'];
+  protected readonly routines = signal<Routine[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<string | null>(null);
+  protected readonly pagination = signal<PaginationMeta>({ page: 1, perPage: 10, pageCount: 0, totalCount: 0 });
+  protected readonly total = signal(0);
+  protected readonly type = signal('All');
+  private page = 1;
 
   ngOnInit() { this.load(); }
 
   private load() {
     this.loading.set(true); this.error.set(null);
-    this.routineService.getAll({
-      type: this.typeFilter === 'All' ? undefined : this.typeFilter.toLowerCase(),
-      page: this.currentPage,
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (res) => {
-        this.routines.set(res.data);
-        if (res.meta) { this.pagination.set(res.meta); this.totalCount.set(res.meta.totalCount); }
-        this.loading.set(false);
-      },
-      error: (err) => { this.error.set(err.error?.message ?? err.message); this.loading.set(false); },
-    });
+    this.routineService.getAll({ type: this.type() === 'All' ? undefined : this.type().toLowerCase(), page: this.page })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (res) => {
+          this.routines.set(res.data);
+          if (res.meta) { this.pagination.set(res.meta); this.total.set(res.meta.totalCount); }
+          this.loading.set(false);
+        },
+        error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
+      });
   }
 
-  protected onType(value: string) { this.typeFilter = value; this.currentPage = 1; this.load(); }
-  protected onPageChange(p: number) { this.currentPage = p; this.load(); }
+  protected onType(v: string) { this.type.set(v); this.page = 1; this.load(); }
+  protected onPage(p: number) { this.page = p; this.load(); }
 }

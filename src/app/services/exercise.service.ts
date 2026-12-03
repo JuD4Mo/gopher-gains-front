@@ -23,6 +23,10 @@ export class ExerciseService {
     return this.http.get<ApiResponse<Exercise>>(`${this.baseUrl}/getById/${id}`);
   }
 
+  getOneRepMax(exerciseId: number, userId: number) {
+    return this.http.get<ApiResponse<number>>(`${this.baseUrl}/onerm/${exerciseId}`, { params: { userId } });
+  }
+
   create(dto: CreateExerciseDto) {
     return this.http.post<ApiResponse<Exercise>>(`${this.baseUrl}/create`, dto);
   }
