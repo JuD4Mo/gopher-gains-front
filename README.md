@@ -1,59 +1,142 @@
-# GopherGainsFront
+<div align="center">
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.0.3.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/art/logo-dark.svg">
+  <img src="public/art/logo.svg" alt="Gopher Gains" width="560">
+</picture>
 
-## Development server
+### Write down every set. Then lift a little more.
 
-To start a local development server, run:
+![Angular 22](https://img.shields.io/badge/Angular-22-121512?style=flat-square&logo=angular&logoColor=F0EFE7)
+![TypeScript 6](https://img.shields.io/badge/TypeScript-6-304B37?style=flat-square&logo=typescript&logoColor=F0EFE7)
+![Tailwind CSS 3](https://img.shields.io/badge/Tailwind_CSS-3-899184?style=flat-square&logo=tailwindcss&logoColor=121512)
+![Keycloak](https://img.shields.io/badge/Keycloak-sign_in-121512?style=flat-square&logo=keycloak&logoColor=F0EFE7)
+
+[The tour](#the-tour) · [What it does](#what-it-does) · [Run it](#run-it) · [Design](#design) · [The API](https://github.com/JuD4Mo/gopher-gains)
+
+</div>
+
+![Landing page: the Gopher Gains logo next to a gopher biting a barbell](docs/screenshots/landing.webp)
+
+A training log that looks like a hardcore flyer. No badges, no streak emails, no social feed. You, the bar and the number you have to beat.
+
+## The tour
+
+**Routines are records.** Each one keeps its own cover and its own lettering.
+
+![Routines shown as record sleeves](docs/screenshots/routines.webp)
+
+**Sessions are tour dates.**
+
+![Sessions listed like the dates on a tour poster](docs/screenshots/sessions.webp)
+
+**The workout is quiet.** Between sets you only need the clock, the weight and the next line.
+
+![A workout in progress, dark theme](docs/screenshots/workout-dark.webp)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/dashboard.webp" alt="Dashboard with a session still open"></td>
+    <td width="50%"><img src="docs/screenshots/progress.webp" alt="Progress: total volume and weight per week"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Pick up where you left off</em></td>
+    <td align="center"><em>What you moved, week by week</em></td>
+  </tr>
+</table>
+
+<div align="center">
+
+**It fits in your pocket too.**
+
+<img src="docs/screenshots/mobile.webp" alt="Dashboard, routines and workout on a phone" width="780">
+
+<sub>Screenshots use sample data.</sub>
+
+</div>
+
+## What it does
+
+| | Member | Admin |
+|---|:---:|:---:|
+| Log workouts: weight, reps and RIR | ✓ | ✓ |
+| See progress, best sets and weekly volume | ✓ | ✓ |
+| Create routines and reorder their exercises | ✓ | ✓ |
+| Edit their own profile and password | ✓ | ✓ |
+| Light and dark theme | ✓ | ✓ |
+| Manage the exercise catalog | | ✓ |
+| Manage default routines | | ✓ |
+| Manage members and assign routines | | ✓ |
+
+Sign up, email verification and password recovery run on Keycloak. Access tokens stay in memory and are sent only to the API.
+
+## Run it
+
+You need **Node.js 24**, the [API](https://github.com/JuD4Mo/gopher-gains) running on `:8080` and Keycloak on `:8081`. The realm it expects is described in the [API README](https://github.com/JuD4Mo/gopher-gains#authentication).
 
 ```bash
-ng serve
+git clone https://github.com/JuD4Mo/gopher-gains-front.git
+cd gopher-gains-front
+npm ci
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Open **http://localhost:4200**.
 
-## Code scaffolding
+The defaults work for local development. To change them, copy `.env.template` to `.env`:
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+| Variable | Default |
+|---|---|
+| `NG_APP_API_URL` | `http://localhost:8080/api/v1` |
+| `NG_APP_TITLE` | `Gopher Gains` |
+| `NG_APP_KEYCLOAK_URL` | `http://localhost:8081` |
+| `NG_APP_KEYCLOAK_REALM` | `gopher-gains` |
+| `NG_APP_KEYCLOAK_CLIENT` | `gopher-gains-web` |
 
-```bash
-ng generate component component-name
+These values end up in the browser, so never put secrets here.
+
+| Command | What it does |
+|---|---|
+| `npm start` | Dev server |
+| `npm run build` | Production build |
+| `python3 tools/make-art.py` | Draws the art again |
+
+## Design
+
+Loud where you look, quiet where you work. The landing and the empty pages shout like a flyer. The pages where you log sets stay out of the way.
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="public/art/gopher-sticker.svg" width="150" alt="Gopher biting a barbell"></td>
+    <td align="center"><img src="public/art/moth-sticker.svg" width="150" alt="Moth with a dumbbell body"></td>
+    <td align="center"><img src="public/art/bell-sticker.svg" width="150" alt="Kettlebell with fangs"></td>
+    <td align="center"><img src="public/art/flower-sticker.svg" width="150" alt="Flower"></td>
+  </tr>
+</table>
+</div>
+
+Every drawing, logo included, comes out of one Python script: [`tools/make-art.py`](tools/make-art.py).
+
+| Forest | Deep Green | Bone | Charcoal | Muted Sage |
+|:---:|:---:|:---:|:---:|:---:|
+| ![](https://img.shields.io/badge/-172019-172019?style=for-the-badge) | ![](https://img.shields.io/badge/-304B37-304B37?style=for-the-badge) | ![](https://img.shields.io/badge/-F0EFE7-F0EFE7?style=for-the-badge) | ![](https://img.shields.io/badge/-202220-202220?style=for-the-badge) | ![](https://img.shields.io/badge/-899184-899184?style=for-the-badge) |
+
+Type is Archivo and Courier Prime, plus four display faces used only on routine covers. The full system is in [DESIGN.md](DESIGN.md).
+
+The mood comes from early-2010s hardcore flyers and from Title Fight's *Floral Green* and *Hyperview*. This project is not affiliated with the band, and all its art is original.
+
+## Inside
+
 ```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
+public/art/            drawings and logo
+docs/screenshots/      images of this README
+src/app/
+  core/                session, guards, theme and layout
+  features/            one folder per page
+  models/              API types
+  services/            API calls
+  shared/              components, dates and numbers
+src/styles.css         colors, type and base styles
+tools/                 environment and art scripts
 ```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
