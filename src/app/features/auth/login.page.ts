@@ -1,85 +1,53 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
-import { SafeHtmlPipe } from '../../shared/safe-html.pipe';
-import { ICONS } from '../../shared/icons';
-import type { UserRole } from '../../models/user.model';
+import { ErrorComponent, PlateComponent } from '../../shared/components/ui';
 
 @Component({
   selector: 'app-login',
-  standalone: true,
-  imports: [RouterLink, FormsModule, SafeHtmlPipe],
+  imports: [RouterLink, ErrorComponent, PlateComponent],
   template: `
-    <div class="auth-page">
-      <a routerLink="/" class="auth-back">&#8592; GOPHER GAINS</a>
-
-      <section class="panel auth-panel">
-        <p class="eyebrow">MEMBER ACCESS / 001</p>
-        <h1>Welcome back.</h1>
-        <p class="auth-copy">Pick up where your training left off.</p>
-
-        <form class="auth-form" (ngSubmit)="submitForm()">
-          <label>
-            Email address
-            <input type="email" [(ngModel)]="email" name="email" placeholder="you@example.com" autocomplete="email" />
-          </label>
-          <label>
-            Password
-            <input type="password" [(ngModel)]="password" name="password" placeholder="••••••••" autocomplete="current-password" />
-          </label>
-
-          @if (error()) {
-            <p class="text-[13px] px-3 py-2.5" role="alert"
-              style="background-color: var(--soft-red); color: var(--red);">{{ error() }}</p>
-          }
-
-          <button type="submit" class="button primary" [disabled]="loading()">
-            {{ loading() ? 'Signing in…' : 'Log in' }}
-            <span class="w-[15px] h-[15px] [&>svg]:w-full [&>svg]:h-full" [innerHTML]="icons.arrowUpRight | safeHtml" aria-hidden="true"></span>
-          </button>
-        </form>
-
-        <p class="auth-switch">New to Gopher Gains? <a routerLink="/">Start at home</a></p>
-
-        <p class="eyebrow" style="margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--color-border);">Or try a demo</p>
-        <div class="grid grid-cols-2 gap-3">
-          <button type="button" class="button" (click)="demoLogin('admin')">Demo Admin</button>
-          <button type="button" class="button" (click)="demoLogin('user')">Demo User</button>
-        </div>
+    <main class="door">
+      <section class="left on-field black noisy">
+        <app-plate art="gopher" />
+        <a routerLink="/" class="link">Gopher Gains</a>
+        <h1 class="shout">Back<br />to it</h1>
       </section>
-    </div>
+      <section class="right">
+        @if (!auth.available()) { <app-error message="The sign in service is not responding. Try again in a moment." /> }
+        <app-error [message]="error()" />
+        <button type="button" class="btn big wide" [disabled]="busy()" (click)="go('login')">{{ busy() ? 'Opening' : 'Log in' }}</button>
+        <div class="new">
+          <p class="note">First time here?</p>
+          <button type="button" class="btn line" [disabled]="busy()" (click)="go('register')">Create account</button>
+        </div>
+        <a routerLink="/" class="link">Start at home</a>
+      </section>
+    </main>
+  `,
+  styles: `
+    .door { min-height: 100dvh; display: grid; grid-template-columns: 7fr 5fr; }
+    .left { position: relative; isolation: isolate; overflow: hidden; background: var(--field); color: var(--on-field); padding: 22px var(--gut) 3vw; display: flex; flex-direction: column; justify-content: space-between; align-items: start; }
+    .left .plate { position: absolute; z-index: -1; width: min(80%, 80vh); right: 1%; top: 1%; background: #F0EFE7; }
+    h1 { font-size: clamp(90px, 15vw, 250px); margin-left: -.02em; line-height: .8; rotate: -5deg; transform-origin: left bottom; -webkit-text-stroke: .075em #121512; paint-order: stroke fill; text-shadow: .03em .04em 0 #121512, .06em .08em 0 #121512; }
+    .right { display: flex; flex-direction: column; justify-content: center; align-items: start; gap: 30px; padding: 40px var(--gut); }
+    .new { border-top: 2px solid var(--ink); padding-top: 18px; display: grid; gap: 12px; justify-items: start; width: 100%; }
+    @media (max-width: 860px) { .door { grid-template-columns: 1fr; } .left { min-height: 40dvh; } h1 { font-size: 24vw; } .left .plate { width: 62%; right: -2%; top: 4%; } }
   `,
 })
 export class LoginPage {
-  private readonly auth   = inject(AuthService);
-  private readonly router = inject(Router);
+  protected readonly auth = inject(AuthService);
+  private readonly back: string | undefined = inject(ActivatedRoute).snapshot.queryParamMap.get('back') ?? undefined;
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
 
-  protected readonly icons = ICONS;
-
-  protected email    = '';
-  protected password = '';
-  protected readonly loading = signal(false);
-  protected readonly error   = signal('');
-
-  submitForm(): void {
-    this.error.set('');
-    if (!this.email.trim()) { this.error.set('Enter your email address to continue.'); return; }
-    if (!this.password.trim()) { this.error.set('Enter your password to continue.'); return; }
-    this.loading.set(true);
-    setTimeout(() => {
-      this.loading.set(false);
-      const role: UserRole = this.email.toLowerCase().startsWith('admin') ? 'admin' : 'user';
-      this.goToRole(role);
-    }, 600);
-  }
-
-  demoLogin(role: UserRole): void {
-    this.goToRole(role);
-  }
-
-  private goToRole(role: UserRole): void {
-    this.auth.login(role);
-    this.router.navigate([role === 'admin' ? '/admin' : '/my']);
+  protected async go(what: 'login' | 'register') {
+    this.busy.set(true); this.error.set(null);
+    try {
+      await this.auth[what](this.back);
+    } catch {
+      this.error.set('The sign in service is not responding. Try again in a moment.');
+      this.busy.set(false);
+    }
   }
 }
