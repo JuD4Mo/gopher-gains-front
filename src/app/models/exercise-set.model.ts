@@ -8,6 +8,8 @@ export interface ExerciseSet {
   rir: number;
   /** The last repetition was tried and missed. Not the same as RIR 0. */
   toFailure: boolean;
+  /** How the effort was written. rir holds the value either way: RPE = 10 - RIR. */
+  effortScale: 'rir' | 'rpe';
   createdAt: string;
 }
 
@@ -18,6 +20,7 @@ export interface CreateExerciseSetDto {
   repetitions: number;
   rir?: number;
   toFailure?: boolean;
+  effortScale?: 'rir' | 'rpe';
   stepNumber: number;
 }
 
@@ -26,6 +29,7 @@ export interface UpdateExerciseSetDto {
   repetitions?: number;
   rir?: number;
   toFailure?: boolean;
+  effortScale?: 'rir' | 'rpe';
   stepNumber?: number;
 }
 

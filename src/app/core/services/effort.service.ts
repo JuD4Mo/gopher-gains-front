@@ -2,21 +2,22 @@ import { Injectable, signal } from '@angular/core';
 
 export type EffortScale = 'RIR' | 'RPE';
 
-/** How effort is shown and typed. The API always stores RIR; RPE is 10 - RIR. */
+/** RIR when you counted the reps left, RPE when you estimated. Each set keeps its own. */
 @Injectable({ providedIn: 'root' })
 export class EffortService {
   readonly scales: EffortScale[] = ['RIR', 'RPE'];
-  readonly scale = signal<EffortScale>(saved());
+  /** The scale used last, offered for the next set. */
+  readonly last = signal<EffortScale>(saved());
 
-  set(scale: string): void {
-    const next: EffortScale = scale === 'RPE' ? 'RPE' : 'RIR';
-    this.scale.set(next);
-    try { localStorage.setItem('gg_effort', next); } catch { /* private mode: keep it for this visit */ }
+  remember(scale: EffortScale): void {
+    this.last.set(scale);
+    try { localStorage.setItem('gg_effort', scale); } catch { /* private mode: keep it for this visit */ }
   }
-
-  /** RIR to the chosen scale, and back: the operation is the same. */
-  convert(value: number): number { return this.scale() === 'RPE' ? 10 - value : value; }
 }
+
+/** RIR to RPE and back: the operation is the same. */
+export const convert = (scale: EffortScale, value: number): number => (scale === 'RPE' ? 10 - value : value);
+export const scaleOf = (api: string | undefined): EffortScale => (api === 'rpe' ? 'RPE' : 'RIR');
 
 function saved(): EffortScale {
   try { return localStorage.getItem('gg_effort') === 'RPE' ? 'RPE' : 'RIR'; } catch { return 'RIR'; }

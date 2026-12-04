@@ -2,7 +2,7 @@ import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, c
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, concatMap, forkJoin, from, last, of } from 'rxjs';
-import { EffortService } from '../../core/services/effort.service';
+import { EffortService, convert, scaleOf } from '../../core/services/effort.service';
 import { ExerciseSetService } from '../../services/exercise-set.service';
 import { ExerciseService } from '../../services/exercise.service';
 import { RoutineExerciseService } from '../../services/routine-exercise.service';
@@ -40,8 +40,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
           </div>
         </header>
 
-        <div class="tally note"><span>{{ sets().length }} {{ sets().length === 1 ? 'set' : 'sets' }}</span><span>{{ logged() }} {{ logged() === 1 ? 'exercise' : 'exercises' }}</span><span>{{ num(volume()) }} kg moved</span>@if (planned().length) { <span>Routine: {{ filled() }} of {{ planned().length }} exercises filled</span> }
-          <span class="scale" role="group" aria-label="Effort scale">Effort in @for (x of effort.scales; track x) { <button type="button" class="link" [attr.aria-pressed]="effort.scale() === x" (click)="effort.set(x)">{{ x }}</button> }</span></div>
+        <div class="tally note"><span>{{ sets().length }} {{ sets().length === 1 ? 'set' : 'sets' }}</span><span>{{ logged() }} {{ logged() === 1 ? 'exercise' : 'exercises' }}</span><span>{{ num(volume()) }} kg moved</span>@if (planned().length) { <span>Routine: {{ filled() }} of {{ planned().length }} exercises filled</span> }</div>
         <app-error [message]="error()" />
         @if (!open()) { <p class="note locked">This session is finished, so its sets are a record and cannot change. You can still edit the notes.</p> }
 
@@ -56,14 +55,14 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
             @if (!closed().has(b.id)) {
               @if (b.sets.length) {
                 <table>
-                  <thead class="note"><tr><th scope="col">Set</th><th scope="col">Weight</th><th scope="col">Reps</th><th scope="col">{{ effort.scale() }}</th>@if (open()) { <th><span class="sr">Actions</span></th> }</tr></thead>
+                  <thead class="note"><tr><th scope="col">Set</th><th scope="col">Weight</th><th scope="col">Reps</th><th scope="col">Effort</th>@if (open()) { <th><span class="sr">Actions</span></th> }</tr></thead>
                   <tbody>
                     @for (set of b.sets; track set.id) {
                       @if (editing()?.id === set.id) {
                         <tr><td colspan="5" class="full"><app-set-entry label="Save set" [start]="editStart()" [busy]="busy()" (saved)="saveEdit($event)" (cancel)="editing.set(null)" /></td></tr>
                       } @else {
                         <tr>
-                          <td class="note">{{ set.stepNumber }}</td><td class="num">{{ set.weight }}<small>kg</small></td><td class="num">{{ set.repetitions }}</td><td class="num" [class.failed]="set.toFailure">{{ set.toFailure ? 'Failure' : effort.convert(set.rir) }}</td>
+                          <td class="note">{{ set.stepNumber }}</td><td class="num">{{ set.weight }}<small>kg</small></td><td class="num">{{ set.repetitions }}</td><td class="num" [class.failed]="set.toFailure">@if (set.toFailure) { Failure } @else { <small class="sc">{{ scaleOf(set.effortScale) }}</small>{{ convert(scaleOf(set.effortScale), set.rir) }} }</td>
                           @if (open()) { <td class="do"><button type="button" class="link" (click)="startEdit(set)" [attr.aria-label]="'Edit set ' + set.stepNumber">Edit</button><button type="button" class="link bad" (click)="confirmDeleteSet(b, set)" [attr.aria-label]="'Delete set ' + set.stepNumber">Delete</button></td> }
                         </tr>
                       }
@@ -112,7 +111,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
     .clock { display: grid; justify-items: end; gap: 6px; }
     .clock .num { font-size: clamp(54px, 7vw, 116px); }
     .tally { display: flex; flex-wrap: wrap; gap: 4px 30px; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 10px 0; margin-bottom: 24px; color: var(--ink); }
-    .scale { display: flex; gap: 10px; margin-left: auto; } .scale button { min-height: 0; } .scale [aria-pressed='false'] { color: var(--soft); text-decoration: none; } .scale [aria-pressed='true'] { font-weight: 700; }
+    td.num small.sc { font: 400 13px var(--type); padding: 0 .5em 0 0; vertical-align: middle; }
     td.num.failed { font-size: clamp(20px, 2.2vw, 32px); }
     .locked { margin: -8px 0 18px; }
     .ex { padding: 12px 0 30px; border-bottom: 1px solid var(--hair); }
@@ -148,7 +147,9 @@ export class SessionDetailPage implements OnInit {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly exerciseService = inject(ExerciseService);
-  protected readonly effort = inject(EffortService);
+  private readonly effort = inject(EffortService);
+  protected readonly convert = convert;
+  protected readonly scaleOf = scaleOf;
   private readonly toast = inject(ToastService);
   private readonly dialog = viewChild.required(ConfirmDialogComponent);
 
@@ -173,9 +174,9 @@ export class SessionDetailPage implements OnInit {
   protected readonly filter = signal('');
   protected readonly closed = signal<Set<number>>(new Set());
   protected readonly adding = signal(0);
-  protected readonly addStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false });
+  protected readonly addStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false, scale: 'RIR' });
   protected readonly editing = signal<ExerciseSet | null>(null);
-  protected readonly editStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false });
+  protected readonly editStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false, scale: 'RIR' });
   protected readonly energy = signal(0);
   protected readonly notes = signal('');
   private readonly now = signal(Date.now());
@@ -316,14 +317,14 @@ export class SessionDetailPage implements OnInit {
   protected startAdd(id: number) {
     this.editing.set(null);
     const prev = this.blocks().find((b) => b.id === id)?.sets.at(-1);
-    this.addStart.set(prev ? { weight: prev.weight, repetitions: prev.repetitions, rir: prev.rir, toFailure: false } : { weight: 0, repetitions: 0, rir: null, toFailure: false });
+    this.addStart.set(prev ? { weight: prev.weight, repetitions: prev.repetitions, rir: prev.rir, toFailure: false, scale: this.effort.last() } : { weight: 0, repetitions: 0, rir: null, toFailure: false, scale: this.effort.last() });
     this.adding.set(id);
   }
 
   protected addSet(v: SetValues) {
     const exerciseId = this.adding();
     this.busy.set(true); this.error.set(null);
-    this.setService.create({ wsessionId: this.id, exerciseId, weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, toFailure: v.toFailure, stepNumber: this.nextStep(exerciseId) }).subscribe({
+    this.setService.create({ wsessionId: this.id, exerciseId, weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, toFailure: v.toFailure, effortScale: v.scale === 'RPE' ? 'rpe' : 'rir', stepNumber: this.nextStep(exerciseId) }).subscribe({
       next: (res) => { this.busy.set(false); this.adding.set(0); this.lastLogged.set(exerciseId); this.sets.update((s) => [...s, res.data]); },
       error: this.fail,
     });
@@ -331,7 +332,7 @@ export class SessionDetailPage implements OnInit {
 
   protected startEdit(set: ExerciseSet) {
     this.adding.set(0);
-    this.editStart.set({ weight: set.weight, repetitions: set.repetitions, rir: set.rir, toFailure: set.toFailure });
+    this.editStart.set({ weight: set.weight, repetitions: set.repetitions, rir: set.rir, toFailure: set.toFailure, scale: scaleOf(set.effortScale) });
     this.editing.set(set);
   }
 
@@ -339,7 +340,7 @@ export class SessionDetailPage implements OnInit {
     const set = this.editing();
     if (!set) return;
     this.busy.set(true); this.error.set(null);
-    this.setService.update(set.id, { weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, toFailure: v.toFailure }).subscribe({
+    this.setService.update(set.id, { weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, toFailure: v.toFailure, effortScale: v.scale === 'RPE' ? 'rpe' : 'rir' }).subscribe({
       next: () => { this.busy.set(false); this.editing.set(null); this.toast.show('Set updated'); this.loadSets(); },
       error: this.fail,
     });

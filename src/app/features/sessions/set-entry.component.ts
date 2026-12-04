@@ -1,8 +1,8 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EffortService } from '../../core/services/effort.service';
+import { EffortService, convert, type EffortScale } from '../../core/services/effort.service';
 
-export interface SetValues { weight: number; repetitions: number; rir: number | null; toFailure: boolean; }
+export interface SetValues { weight: number; repetitions: number; rir: number | null; toFailure: boolean; scale: EffortScale; }
 
 /** Between 0 and 10, in halves. */
 const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) / 2));
@@ -19,15 +19,15 @@ const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) 
         <input [id]="uid + 'r'" class="num" type="number" inputmode="numeric" min="0" name="r" [(ngModel)]="reps" (focus)="$any($event.target).select()" /><button type="button" aria-label="More reps" (click)="bump(reps, 1)">+</button></div></div>
       <div class="cell eff">
         <div class="ehd"><label [for]="failure() ? uid + 'f' : uid + 'i'">Effort</label>
-          <span class="scale" role="group" aria-label="Effort scale">@for (x of effort.scales; track x) { <button type="button" [attr.aria-pressed]="effort.scale() === x" (click)="effort.set(x)">{{ x }}</button> }</span></div>
+          <span class="scale" role="group" aria-label="Effort scale for this set">@for (x of effort.scales; track x) { <button type="button" [attr.aria-pressed]="scale() === x" (click)="pick(x)">{{ x }}</button> }</span></div>
         @if (failure()) { <div class="step fail"><span class="num">Failure</span></div> }
         @else {
-          <div class="step"><button type="button" [attr.aria-label]="'Lower ' + effort.scale()" (click)="bumpEffort(-1)">−</button>
-            <input [id]="uid + 'i'" class="num" type="number" inputmode="decimal" step="any" min="0" max="10" [attr.aria-label]="effort.scale() + ', 0 to 10'" [placeholder]="effort.convert(3)" name="i" [ngModel]="shown()" (ngModelChange)="type($event)" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'Higher ' + effort.scale()" (click)="bumpEffort(1)">+</button></div>
+          <div class="step"><button type="button" [attr.aria-label]="'Lower ' + scale()" (click)="bumpEffort(-1)">−</button>
+            <input [id]="uid + 'i'" class="num" type="number" inputmode="decimal" step="any" min="0" max="10" [attr.aria-label]="scale() + ', 0 to 10'" [placeholder]="convert(scale(), 3)" name="i" [ngModel]="shown()" (ngModelChange)="type($event)" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'Higher ' + scale()" (click)="bumpEffort(1)">+</button></div>
         }
         <label class="check"><input [id]="uid + 'f'" type="checkbox" name="f" [(ngModel)]="failure" />Failure: I tried one more rep and missed it</label>
       </div>
-      @if (bad()) { <p class="bad" role="alert">{{ effort.scale() }} goes from 0 to 10.</p> }
+      @if (bad()) { <p class="bad" role="alert">{{ scale() }} goes from 0 to 10.</p> }
       <div class="end"><button class="btn big wide" [disabled]="busy()">{{ busy() ? 'Saving' : label() }}</button><button type="button" class="link" (click)="cancel.emit()">Cancel</button></div>
     </form>
   `,
@@ -58,7 +58,7 @@ const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) 
 export class SetEntryComponent {
   private static count = 0;
   protected readonly uid = `set${SetEntryComponent.count++}`;
-  readonly start = input<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false });
+  readonly start = input<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false, scale: 'RIR' });
   readonly label = input('Log set');
   readonly busy = input(false);
   readonly saved = output<SetValues>();
@@ -67,16 +67,18 @@ export class SetEntryComponent {
   protected readonly weight = signal<number | null>(0);
   protected readonly reps = signal<number | null>(0);
   protected readonly effort = inject(EffortService);
+  protected readonly convert = convert;
+  protected readonly scale = signal<EffortScale>('RIR');
   /** Always RIR, whatever the scale on screen. */
   protected readonly rir = signal<number | null>(null);
   protected readonly bad = signal(false);
   protected readonly failure = signal(false);
-  protected readonly shown = computed(() => { const r = this.rir(); return r === null ? null : this.effort.convert(r); });
+  protected readonly shown = computed(() => { const r = this.rir(); return r === null ? null : convert(this.scale(), r); });
 
   constructor() {
     effect(() => {
       const s = this.start();
-      untracked(() => { this.weight.set(s.weight); this.reps.set(s.repetitions); this.rir.set(s.rir); this.failure.set(s.toFailure); });
+      untracked(() => { this.weight.set(s.weight); this.reps.set(s.repetitions); this.rir.set(s.rir); this.failure.set(s.toFailure); this.scale.set(s.scale); });
     });
   }
 
@@ -84,18 +86,20 @@ export class SetEntryComponent {
     sig.set(Math.max(0, Number(sig() ?? 0) + by));
   }
 
-  protected type(v: number | null) { this.bad.set(false); this.rir.set(v === null ? null : this.effort.convert(v)); }
+  protected type(v: number | null) { this.bad.set(false); this.rir.set(v === null ? null : convert(this.scale(), v)); }
+
+  protected pick(scale: EffortScale) { this.scale.set(scale); this.effort.remember(scale); }
 
   /** RPE is used with half points. */
   protected bumpEffort(way: 1 | -1) {
-    const by = this.effort.scale() === 'RPE' ? .5 : 1;
-    this.rir.set(this.effort.convert(clamp((this.shown() ?? this.effort.convert(3)) + way * by)));
+    const s = this.scale(), by = s === 'RPE' ? .5 : 1;
+    this.rir.set(convert(s, clamp((this.shown() ?? convert(s, 3)) + way * by)));
   }
 
   protected save() {
     const r = this.rir();
     this.bad.set(!this.failure() && r !== null && (r < 0 || r > 10));
     if (this.bad()) return;
-    this.saved.emit({ weight: Number(this.weight() ?? 0), repetitions: Number(this.reps() ?? 0), rir: r === null ? null : clamp(r), toFailure: this.failure() });
+    this.saved.emit({ weight: Number(this.weight() ?? 0), repetitions: Number(this.reps() ?? 0), rir: r === null ? null : clamp(r), toFailure: this.failure(), scale: this.scale() });
   }
 }

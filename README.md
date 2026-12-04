@@ -59,7 +59,7 @@ A training log that looks like a hardcore flyer. No badges, no streak emails, no
 
 | | Member | Admin |
 |---|:---:|:---:|
-| Log workouts: weight, reps, RIR or RPE, and failure | ✓ | ✓ |
+| Log workouts: weight, reps, effort as RIR or RPE per set, and failure | ✓ | ✓ |
 | See progress, best sets and weekly volume | ✓ | ✓ |
 | Create routines and choose the order of their exercises | ✓ | ✓ |
 | Edit their own profile and password | ✓ | ✓ |
