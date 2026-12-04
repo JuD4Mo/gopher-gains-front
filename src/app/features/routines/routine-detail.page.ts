@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
@@ -29,7 +29,7 @@ import { apiMessage, capital, pad } from '../../shared/format';
             <app-sleeve [seed]="r.id" [title]="r.name" />
             <p class="desc">{{ r.description }}</p>
             <p class="note">{{ r.frequency }} {{ r.frequency === 1 ? 'day' : 'days' }} a week. {{ r.type === 'default' ? 'Default' : 'Customized' }} routine.</p>
-            <div class="acts"><a routerLink="/sessions/new" class="btn">Start workout</a>@if (canEdit()) { <a [routerLink]="['/routines', r.id, 'edit']" class="link">Edit routine</a> }</div>
+            <div class="acts"><a routerLink="/sessions/new" [queryParams]="{ routine: r.id }" class="btn">Start workout</a>@if (canEdit()) { <a [routerLink]="['/routines', r.id, 'edit']" class="link">Edit routine</a> }</div>
           </div>
           <div>
             <h1 class="shout ttl1">{{ r.name }}</h1>
@@ -48,13 +48,22 @@ import { apiMessage, capital, pad } from '../../shared/format';
             @if (!canEdit()) {}
             @else if (adding()) {
               <form class="add" (ngSubmit)="add()">
-                <label class="fld"><span>Exercise</span>
-                  <select class="in" [(ngModel)]="newExercise" name="ex">
-                    <option [ngValue]="0" disabled>Choose one</option>
-                    @for (ex of free(); track ex.id) { <option [ngValue]="ex.id">{{ ex.name }} ({{ ex.muscleGroup }})</option> }
-                  </select></label>
-                <label class="fld"><span>Step</span><input class="in" type="number" min="1" [(ngModel)]="newStep" name="step" /></label>
-                <div class="acts"><button class="btn" [disabled]="!newExercise() || saving()">Add to routine</button><button type="button" class="link" (click)="adding.set(false)">Cancel</button></div>
+                <div class="which">
+                  @if (byId()[newExercise()]; as ex) {
+                    <div class="fld"><span>Exercise</span></div>
+                    <div class="chosen"><span class="name">{{ ex.name }}</span><span class="note">{{ capital(ex.muscleGroup) }}</span><button #change type="button" class="link" (click)="unchoose()">Change</button></div>
+                  } @else {
+                    <label class="fld"><span>Exercise</span><input #search class="in" type="search" placeholder="Search by name or muscle" autocomplete="off" [(ngModel)]="query" name="query" (keydown.enter)="$event.preventDefault()" /></label>
+                    <p class="note count" role="status">{{ found().length > max ? 'Showing ' + max + ' of ' + found().length + '. Type to narrow it down.' : found().length + (found().length === 1 ? ' exercise.' : ' exercises.') }}</p>
+                    <div class="opts">
+                      @for (ex of shown(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="note">{{ capital(ex.muscleGroup) }}</span></button> }
+                      @empty { <p class="note">Try another name.</p> }
+                    </div>
+                  }
+                </div>
+                <div><label class="fld"><span>Step</span><input class="in" type="number" min="1" [(ngModel)]="newStep" name="step" aria-describedby="step-note" /></label>
+                  <p class="note" id="step-note">The place of this exercise in the routine: 1 goes first. Each number is used once.</p></div>
+                <div class="acts"><button class="btn" [disabled]="!newExercise() || !newStep() || saving()">Add to routine</button><button type="button" class="link" (click)="adding.set(false)">Cancel</button></div>
               </form>
             } @else { <div class="acts" style="padding-top: 22px"><button type="button" class="btn line" (click)="startAdd()">Add exercise</button></div> }
           </div>
@@ -69,12 +78,21 @@ import { apiMessage, capital, pad } from '../../shared/format';
     .desc { font-size: 19px; }
     .ttl1 { font-size: clamp(54px, 9vw, 150px); margin-left: -.03em; padding-bottom: 26px; }
     .step { font-size: 38px; min-width: 1.5ch; }
-    .add { display: grid; grid-template-columns: 1fr 110px; gap: 20px 26px; padding: 26px 0 0; }
+    .add { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 20px 36px; align-items: start; padding: 26px 0 0; }
+    .count { margin: 8px 0; }
+    .opts { max-height: 330px; overflow-y: auto; border-top: 1px solid var(--hair); }
+    .opts button, .chosen { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; min-height: 52px; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--hair); text-align: left; }
+    .opts button:hover { background: var(--field); color: var(--on-field); padding-left: 10px; } .opts button:hover .note { color: var(--on-field-soft); }
+    .opts :focus-visible { outline-offset: -3px; }
+    .opts .name, .chosen .name { font-size: 19px; } .chosen .name { flex: 1; }
+    #step-note { margin: 8px 0 0; }
+    @media (max-width: 620px) { .add { grid-template-columns: minmax(0, 1fr); } }
     .add .acts { grid-column: 1 / -1; }
     @media (max-width: 900px) { .cover { position: static; max-width: 460px; } }
   `,
 })
 export class RoutineDetailPage implements OnInit {
+  private readonly injector = inject(Injector);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly routineService = inject(RoutineService);
@@ -100,6 +118,17 @@ export class RoutineDetailPage implements OnInit {
   protected readonly saving = signal(false);
   protected readonly newExercise = signal(0);
   protected readonly newStep = signal(1);
+  protected readonly query = signal('');
+  /** Drawing more than a thousand rows would make typing slow. */
+  protected readonly max = 30;
+  /** Every word must appear, in any order: "press bench" finds "Barbell bench press". */
+  protected readonly found = computed(() => {
+    const words = this.query().toLowerCase().split(/\s+/).filter(Boolean);
+    return this.free().filter((e) => words.every((w) => e.name.toLowerCase().includes(w) || e.muscleGroup.includes(w)));
+  });
+  protected readonly shown = computed(() => this.found().slice(0, this.max));
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('search');
+  private readonly changeButton = viewChild<ElementRef<HTMLButtonElement>>('change');
   private id = 0;
 
   ngOnInit() {
@@ -130,12 +159,22 @@ export class RoutineDetailPage implements OnInit {
   protected startAdd() {
     this.error.set(null);
     this.newExercise.set(0);
+    this.query.set('');
     this.newStep.set(Math.max(0, ...this.moves().map((m) => m.stepNumber)) + 1);
     this.adding.set(true);
+    this.focus(this.searchBox);
+  }
+
+  protected choose(ex: Exercise) { this.newExercise.set(ex.id); this.focus(this.changeButton); }
+  protected unchoose() { this.newExercise.set(0); this.focus(this.searchBox); }
+
+  /** The pressed button is gone after the change, so the keyboard needs a new place. */
+  private focus(target: () => ElementRef<HTMLElement> | undefined) {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected add() {
-    if (!this.newExercise()) return;
+    if (!this.newExercise() || !this.newStep()) return;
     this.error.set(null);
     this.saving.set(true);
     this.routineExerciseService.addExercise({ routineId: this.id, exerciseId: this.newExercise(), stepNumber: this.newStep() }).subscribe({
