@@ -108,7 +108,7 @@ export class RoutineDetailPage implements OnInit {
     forkJoin({
       routine: this.routineService.getById(this.id),
       moves: this.routineExerciseService.getByRoutine(this.id).pipe(catchError((e) => { this.error.set(apiMessage(e)); return of(null); })),
-      all: this.exerciseService.getAll({ limit: 1000 }).pipe(catchError(() => of(null))),
+      all: this.exerciseService.getAll({ limit: 5000 }).pipe(catchError(() => of(null))),
     }).subscribe({
       next: (r) => {
         this.routine.set(r.routine.data);

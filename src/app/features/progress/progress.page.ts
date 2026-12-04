@@ -123,7 +123,7 @@ export class ProgressPage implements OnInit {
   ngOnInit() {
     const userId = this.auth.me()?.id;
     forkJoin({
-      exercises: this.exerciseService.getAll({ limit: 1000 }).pipe(catchError(() => of(null))),
+      exercises: this.exerciseService.getAll({ limit: 5000 }).pipe(catchError(() => of(null))),
       sessions:  this.sessionService.getAll({ userId, limit: 1000 }).pipe(catchError(() => of(null))),
       sets:      this.setService.getAll({ userId, limit: 10000 }).pipe(catchError(() => of(null))),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

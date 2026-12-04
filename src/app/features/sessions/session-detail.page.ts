@@ -222,7 +222,7 @@ export class SessionDetailPage implements OnInit {
     const state = history.state as { routineExercises?: RoutineExerciseFromState[] } | null;
     this.planned.set(state?.routineExercises ?? []);
 
-    this.exerciseService.getAll({ limit: 1000 }).subscribe({
+    this.exerciseService.getAll({ limit: 5000 }).subscribe({
       next: (res) => this.exercises.set(res.data),
       error: (err) => this.error.set(apiMessage(err)),
     });
