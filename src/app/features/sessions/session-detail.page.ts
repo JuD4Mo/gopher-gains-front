@@ -223,7 +223,9 @@ export class SessionDetailPage implements OnInit {
   });
 
   protected readonly position = computed(() => {
-    const ids = this.allSessions().filter((s) => s.userId === this.session()?.userId).map((s) => s.id).sort((a, b) => a - b);
+    // In the order they were trained, not the order they were saved.
+    const ids = this.allSessions().filter((s) => s.userId === this.session()?.userId)
+      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()).map((s) => s.id);
     const i = ids.indexOf(this.session()?.id ?? 0);
     return i < 0 ? '' : `${i + 1} of ${ids.length}`;
   });
