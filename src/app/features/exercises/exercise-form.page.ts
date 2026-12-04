@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -21,8 +21,12 @@ import { ToastService } from '../../shared/services/toast.service';
         <app-error [message]="error()" />
         <div class="form">
           <div class="body read">
-            <p class="note">{{ capital(muscle()) }}</p>
-            <p class="what">{{ description() }}</p>
+            <span class="tag">{{ capital(muscle()) }}</span>
+            @if (facts(); as f) {
+              <dl class="facts">
+                @for (row of f; track row.label) { <div><dt>{{ row.label }}</dt><dd>{{ row.text }}</dd></div> }
+              </dl>
+            } @else { <p class="what">{{ description() }}</p> }
             <h2 class="shout h2">How to do it well</h2>
             <p class="what">{{ tip() }}</p>
           </div>
@@ -52,7 +56,18 @@ import { ToastService } from '../../shared/services/toast.service';
       }
     </div>
   `,
-  styles: `.what { font-size: 20px; max-width: 60ch; white-space: pre-line; }`,
+  styles: `
+    .what { font-size: 20px; max-width: 60ch; white-space: pre-line; }
+    .read { display: grid; gap: 22px; align-content: start; }
+    .tag { justify-self: start; font: 700 14px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 8px 12px; background: var(--ink); color: var(--ground); }
+    .facts { margin: 0; max-width: 60ch; border-top: 2px solid var(--ink); }
+    .facts div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+    .facts dt { font: 400 15px/1.5 var(--type); color: var(--soft); }
+    .facts dd { margin: 0; font-size: 19px; line-height: 1.4; }
+    .facts dd::first-letter { text-transform: uppercase; }
+    .h2 { margin-top: 12px; }
+    @media (max-width: 520px) { .facts div { grid-template-columns: 1fr; gap: 2px; } }
+  `,
 })
 export class ExerciseFormPage implements OnInit {
   protected readonly auth = inject(AuthService);
@@ -72,6 +87,14 @@ export class ExerciseFormPage implements OnInit {
   protected readonly tip = signal('');
   protected readonly muscle = signal<MuscleGroup | ''>('');
   private editId = 0;
+
+  /** The catalog writes "Target: x. Equipment: y. Also works: z." Shown as rows; any other text stays as it is. */
+  protected readonly facts = computed(() => {
+    const labels: Record<string, string> = { target: 'Target', equipment: 'Equipment', 'also works': 'Also works' };
+    const rows = [...this.description().matchAll(/(Target|Equipment|Also works):\s*([^.]+)\.?/gi)]
+      .map((m) => ({ label: labels[m[1].toLowerCase()], text: m[2].trim() }));
+    return rows.length && this.description().replace(/(Target|Equipment|Also works):\s*[^.]+\.?/gi, '').trim() === '' ? rows : null;
+  });
 
   ngOnInit() {
     this.editId = Number(this.route.snapshot.paramMap.get('id'));

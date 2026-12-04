@@ -48,7 +48,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
           <section class="ex" [id]="'ex' + b.id">
             <div class="exh">
               <button type="button" class="tog" [attr.aria-expanded]="!closed().has(b.id)" (click)="toggle(b.id)">
-                <span class="note">{{ pad(i + 1) }}</span><span class="name">{{ b.name }}</span><span class="note">{{ capital(b.muscle) }}</span>
+                <span class="note">{{ pad(i + 1) }}</span><span class="name">{{ b.name }}</span><span class="muscle">{{ capital(b.muscle) }}</span>
               </button>
               @if (b.sets.length && open()) { <button type="button" class="link bad" (click)="confirmDeleteExercise(b)" [attr.aria-label]="'Delete all sets of ' + b.name">Delete all</button> }
             </div>
@@ -86,7 +86,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
           <section class="choose">
             <div class="between"><h2 class="shout h2">Which one</h2><button type="button" class="link" (click)="choosing.set(false)">Cancel</button></div>
             <input class="in" type="search" placeholder="Type to filter" aria-label="Filter exercises" [(ngModel)]="filter" />
-            <div class="opts">@for (ex of options(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="note">{{ capital(ex.muscleGroup) }}</span></button> } @empty { <p class="note">No exercises found.</p> }</div>
+            <div class="opts">@for (ex of options(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> } @empty { <p class="note">No exercises found.</p> }</div>
           </section>
         } @else if (blocks().length && s.status === 'in_progress') {
           <div class="acts more"><button type="button" class="btn big" (click)="openChoose()">Another exercise</button></div>
@@ -131,7 +131,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
     .choose { border-top: 2px solid var(--ink); margin-top: 26px; padding-top: 20px; }
     .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 0 30px; padding-top: 12px; }
     .opts button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
-    .opts .name { font-size: 20px; } .opts button:hover { background: var(--field); color: var(--on-field); padding: 10px 12px; } .opts button:hover .note { color: var(--on-field-soft); }
+    .opts .name { font-size: 20px; } .opts button:hover { background: var(--field); color: var(--on-field); padding: 10px 12px; } .opts button:hover .note, .opts button:hover .muscle { color: var(--on-field-soft); opacity: 1; }
     .end { display: grid; grid-template-columns: 2fr 1.2fr 1fr; gap: 24px 46px; align-items: end; padding-top: 44px; }
     .lab { font-weight: 700; font-size: 15px; }
     @media (max-width: 860px) { .top, .end { grid-template-columns: 1fr; } .clock { justify-items: start; } }

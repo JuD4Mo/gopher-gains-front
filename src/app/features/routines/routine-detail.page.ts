@@ -51,12 +51,12 @@ import { apiMessage, capital, pad } from '../../shared/format';
                 <div class="which">
                   @if (byId()[newExercise()]; as ex) {
                     <div class="fld"><span>Exercise</span></div>
-                    <div class="chosen"><span class="name">{{ ex.name }}</span><span class="note">{{ capital(ex.muscleGroup) }}</span><button #change type="button" class="link" (click)="unchoose()">Change</button></div>
+                    <div class="chosen"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span><button #change type="button" class="link" (click)="unchoose()">Change</button></div>
                   } @else {
                     <label class="fld"><span>Exercise</span><input #search class="in" type="search" placeholder="Search by name or muscle" autocomplete="off" [(ngModel)]="query" name="query" (keydown.enter)="$event.preventDefault()" /></label>
                     <p class="note count" role="status">{{ found().length > max ? 'Showing ' + max + ' of ' + found().length + '. Type to narrow it down.' : found().length + (found().length === 1 ? ' exercise.' : ' exercises.') }}</p>
                     <div class="opts">
-                      @for (ex of shown(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="note">{{ capital(ex.muscleGroup) }}</span></button> }
+                      @for (ex of shown(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> }
                       @empty { <p class="note">Try another name.</p> }
                     </div>
                   }
@@ -82,7 +82,7 @@ import { apiMessage, capital, pad } from '../../shared/format';
     .count { margin: 8px 0; }
     .opts { max-height: 330px; overflow-y: auto; border-top: 1px solid var(--hair); }
     .opts button, .chosen { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; min-height: 52px; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--hair); text-align: left; }
-    .opts button:hover { background: var(--field); color: var(--on-field); padding-left: 10px; } .opts button:hover .note { color: var(--on-field-soft); }
+    .opts button:hover { background: var(--field); color: var(--on-field); padding-left: 10px; } .opts button:hover .note, .opts button:hover .muscle { color: var(--on-field-soft); opacity: 1; }
     .opts :focus-visible { outline-offset: -3px; }
     .opts .name, .chosen .name { font-size: 19px; } .chosen .name { flex: 1; }
     #step-note { margin: 8px 0 0; }
