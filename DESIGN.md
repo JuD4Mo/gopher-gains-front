@@ -1,6 +1,6 @@
 # Design
 
-Art direction: the hardcore flyers and covers in the `referencias` folder. Loud where nothing is being read closely (landing, login, empty pages, and one cover on a routine's own page): hand-made letters, tattoo flash, heavy grain. Ordered where people work (lists, set logging): *Hyperview* geometry, striped italics, empty space. All drawings are our own; never copy the band's logo, posters or photos.
+Art direction: the hardcore flyers and covers in the `referencias` folder. Loud where nothing is being read closely (landing, login, empty pages, and one cover on a routine's own page): hand-made letters, tattoo flash, heavy grain. Ordered where people work (lists, set logging): *Hyperview* geometry, striped italics, empty space. All drawings are our own; they adapt the flyers' motifs but never trace them or use the band's logo, posters or photos.
 
 ## Exploration
 - **Functions:** landing, Keycloak login and sign up with two roles, two dashboards, CRUD of exercises, routines and users (the API has no delete for them), routine steps, assignments, workout sessions with live set logging, progress.
@@ -23,7 +23,7 @@ Archivo (variable width and weight) and Courier Prime. Pirata One, Graduate, Cov
 Square corners, no shadows, no cards. 2px ink rules open a block and 1px hairlines divide rows. Solid blocks bleed off one edge, once per page. Light grain covers everything; `.noisy` adds heavy grain to posters.
 
 ## Plates
-`tools/make-art.py` draws the logo, the tattoo flash (`gopher`, `moth`, `bell`, `web`, `flower`) and the geometry (`hexes`, `peaks`, `bars`, `halves`). Plates are CSS masks, so they follow the theme; on dark, flash with a face or body uses its `-sticker` version. After redrawing, copy `gopher-sticker.svg` and `logo-dark.svg` to `docker/keycloak/theme/login/resources/img`. A routine's id picks its sleeve. Lists of routines use the `bare` thumbnail next to the name, never full covers. Photos, if added, should be monochrome halftone.
+`tools/make-art.py` draws the logo, the tattoo flash (`gopher`, `moth`, `bell`, `web`, `flower`, `cat`, `devil`, `lunar`, `bloom`) and the geometry (`hexes`, `peaks`, `bars`, `halves`, `diamonds`). The newer flash adapts motifs from the reference flyers to the gym: the fanged cat bites a bar, the devil lifts a kettlebell. Adapt a motif, never trace a drawing or use the band's name or logo. Plates are CSS masks, so they follow the theme; on dark, flash with a face or body uses its `-sticker` version. After redrawing, copy `gopher-sticker.svg` and `logo-dark.svg` to `docker/keycloak/theme/login/resources/img`. A routine's id picks its sleeve. Lists of routines use the `bare` thumbnail next to the name, never full covers. Photos, if added, should be monochrome halftone.
 
 ## Icons
 None. Actions are words.

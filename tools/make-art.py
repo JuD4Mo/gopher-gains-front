@@ -10,7 +10,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 for old in OUT.glob('*.svg'):
     old.unlink()
 K, W = '#fff', '#000'  # inside an SVG mask white stays, black is cut out
-STICKERS = ('gopher', 'moth', 'bell', 'flower')
+STICKERS = ('gopher', 'moth', 'bell', 'flower', 'cat', 'devil', 'lunar', 'bloom')
 R = random.Random(7)
 n = lambda v: f'{v:.1f}'.rstrip('0').rstrip('.')
 pts = lambda p: ' '.join(f'{n(x)},{n(y)}' for x, y in p)
@@ -276,7 +276,108 @@ def logo():
     flash('mark', f'<g transform="translate(-30 -20)">' + path(side, K, K, 10) + f'<path d="{top}{bot}" fill="{W}" fill-rule="evenodd"/>' + f'<path d="{top}{bot}" fill="none" stroke="{K}" stroke-width="11"/></g>', W_ - 30, H_ - 20)
 
 
-for draw in (gopher, moth, bell, web, flower, hexes, peaks, bars, halves, logo):
+# ── cat with fangs biting a bar, after the Balance and Composure flyer ──
+def cat():
+    g = mirror(poly([(232, 420), (250, 96), (452, 262)], K) + poly([(272, 360), (282, 182), (402, 280)], W) + stipple(300, 300, 50, 40))
+    g += poly(spikes(500, 520, 292, 250, 64, 40))
+    g += mirror(poly([(206, 470), (120, 430), (196, 520), (100, 540), (200, 580)], K))  # cheek tufts
+    # brows and slanted eyes
+    g += mirror(path('M250 420C300 360 400 370 452 430C410 500 300 500 250 420z', W) + path('M352 382C372 410 372 470 352 492C332 470 332 410 352 382z', K)
+                + circ(340, 418, 9, W) + line('M240 372Q340 316 458 392', 14, W))
+    g += poly([(456, 520), (544, 520), (500, 566)], W) + line('M500 566V596', 9, W)
+    # wide grin with fangs, a bar between the teeth
+    g += path('M262 560C340 650 660 650 738 560C730 700 640 790 500 790C360 790 270 700 262 560z', W)
+    g += path('M300 606C360 670 640 670 700 606C680 700 610 756 500 756C390 756 320 700 300 606z', K)
+    g += mirror(poly([(318, 616), (372, 640), (352, 712)], W) + poly([(392, 646), (440, 656), (420, 704)], W))
+    g += mirror(poly([(380, 754), (420, 756), (402, 712)], W))
+    bar = path('M40 676H960V706H40z', W, K, 9)
+    for x, hgt in ((70, 110), (118, 150), (166, 110)):
+        bar += f'<rect x="{x}" y="{691 - hgt}" width="40" height="{hgt * 2}" rx="11" fill="{K}"/><rect x="{x + 8}" y="{691 - hgt + 18}" width="6" height="{hgt * 2 - 36}" fill="{W}"/>'
+    g += mirror(bar)
+    g += mirror(stipple(330, 600, 40, 40, W))
+    g += mirror(''.join(line(f'M250 {600 + i * 26}C190 {590 + i * 30} 140 {590 + i * 40} 70 {600 + i * 56}', 7) for i in range(3)))
+    g += ''.join(drop(x, y, s) for x, y, s in ((380, 800, .9), (500, 812, 1.3), (620, 800, .9), (440, 840, .5), (566, 850, .6)))
+    g += path('M818 70a120 120 0 1 0 110 196a140 140 0 1 1 -110 -196z', K) + star(120, 120, 64) + star(860, 400, 44) + star(70, 330, 34)
+    flash('cat', g)
+
+
+# ── little devil lifting a kettlebell, after the Spring Summer flyer ──
+def devil():
+    # horns, head, body, legs and tail
+    g = mirror(path('M404 520C344 500 304 446 306 388C336 430 376 452 432 468z', K))
+    g += path('M500 452C612 452 652 534 642 606C632 678 582 718 500 718C418 718 368 678 358 606C348 534 388 452 500 452z', K)
+    g += mirror(path('M408 566Q440 534 476 574Q440 604 408 566z', W) + circ(448, 572, 9, K) + line('M398 538L472 556', 9, W))
+    g += path('M418 634Q500 698 582 634Q562 680 500 684Q438 680 418 634z', W) + mirror(poly([(446, 650), (468, 654), (458, 676)], K))
+    g += line('M500 588V612', 8, W)
+    g += path('M430 706C398 786 410 850 450 872H550C590 850 602 786 570 706z', K)
+    g += mirror(path('M452 862L424 946H472L488 870z', K) + path('M404 948H488', 'none', K, 22))
+    g += line('M572 830C700 852 770 796 790 716C800 676 826 654 856 654', 18)
+    g += poly([(836, 602), (908, 640), (858, 706), (862, 656)], K)
+    # arms out wide and up, with a paper edge so they stand apart from the head
+    arm = 'M444 752C300 744 200 640 214 500C222 420 274 352 340 312'
+    g += mirror(line(arm, 60, W) + line(arm, 34) + circ(346, 306, 40, W) + circ(346, 306, 30, K))
+    # kettlebell high above, held by both fists
+    g += path('M410 156C386 40 614 40 590 156L554 156C566 84 434 84 446 156z', K)
+    g += path('M500 136C626 136 676 206 668 262C660 318 600 340 500 340C400 340 340 318 332 262C324 206 374 136 500 136z', K, W, 16)
+    g += line('M392 232Q426 180 488 174', 10, W) + stipple(574, 282, 54, 46, W)
+    g += mirror(''.join(line(f'M{150 - i * 16} {560 + i * 42}l-60 {12 - i * 8}', 8) for i in range(3)))
+    g += star(130, 110, 54) + star(870, 110, 44) + star(880, 440, 30) + drop(250, 820, .8) + drop(318, 900, .5)
+    flash('devil', g)
+
+
+# ── moth with open wings and plates for eyes, after the 2012 tour poster ──
+def lunar():
+    wing = path('M484 380C440 200 300 90 120 110C60 200 80 330 150 410C220 480 360 500 484 470z', W, K, 14)
+    wing += path('M470 400C430 270 330 170 180 160C220 240 280 250 300 300C360 300 420 340 470 400z', K)
+    wing += circ(264, 300, 70, K) + circ(264, 300, 50, W) + circ(264, 300, 18, K) + ''.join(circ(264 + math.cos(a) * 34, 300 + math.sin(a) * 34, 6, K) for a in [i * math.tau / 8 for i in range(8)])
+    wing += ''.join(circ(160 + i * 40, 400 + i * 12, 9, K) for i in range(7))
+    wing += path('M484 490C380 500 250 540 210 640C200 760 300 870 400 860C440 800 470 700 488 580z', W, K, 14)
+    wing += path('M474 530C400 540 310 570 280 640C330 650 360 690 370 740C410 690 450 620 474 530z', K)
+    wing += stipple(370, 780, 50, 60) + stipple(300, 420, 60, 50)
+    wing += path('M380 820C340 900 300 940 260 960C320 960 380 920 410 860z', K)
+    wing += line('M484 300C450 200 380 160 330 170', 9) + poly([(318, 150), (344, 160), (330, 186), (306, 176)], K)
+    g = mirror(wing)
+    g += path('M500 260C540 260 548 320 540 380C536 520 530 700 500 800C470 700 464 520 460 380C452 320 460 260 500 260z', K)
+    g += ''.join(line(f'M{466 + i * 2} {420 + i * 70}H{534 - i * 2}', 7, W) for i in range(5))
+    g += circ(484, 300, 9, W) + circ(516, 300, 9, W)
+    g += star(90, 560, 40) + star(910, 560, 40) + star(500, 120, 50)
+    flash('lunar', g)
+
+
+# ── geometry: nested diamonds sliding sideways, after Hyperview ──
+def diamonds():
+    g = ''
+    for i in range(7):
+        r, x = 420 - i * 50, 500 + (i - 3) * 30
+        g += poly([(x, 500 - r), (x + r, 500), (x, 500 + r), (x - r, 500)], 'none', K, 16 - i * 1.4)
+    flash('diamonds', g)
+
+
+# ── dumbbell overgrown with grass and flowers, after Floral Green ──
+def bloom():
+    def blossom(x, y, r):
+        return ''.join(circ(x + math.cos(a) * r, y + math.sin(a) * r, r * .62, W, K, 7) for a in [i * math.tau / 5 - math.pi / 2 for i in range(5)]) + circ(x, y, r * .5, K)
+    g = path('M250 462H750V538H250z', W, K, 14)
+    g += mirror(f'<rect x="50" y="250" width="110" height="500" rx="30" fill="{K}"/><rect x="170" y="310" width="80" height="380" rx="24" fill="{K}"/>'
+                + f'<rect x="72" y="290" width="14" height="420" fill="{W}"/>' + stipple(212, 620, 36, 34, W) + line('M250 500H760', 0))
+    grass = ''
+    for x0, x1, y in ((50, 160, 250), (170, 250, 310), (840, 950, 250), (750, 830, 310), (262, 738, 462)):
+        x = x0
+        while x < x1:
+            h = R.uniform(30, 86)
+            grass += poly([(x, y + 2), (x + R.uniform(-10, 16), y - h), (x + 15, y + 2)], K)
+            x += R.uniform(9, 16)
+    g += grass
+    g += blossom(340, 372, 40) + blossom(540, 340, 54) + blossom(680, 392, 32) + blossom(104, 160, 36) + blossom(900, 150, 40) + blossom(210, 240, 26)
+    g += line('M340 412V462M540 394V462M680 424V462', 7)
+    g += mirror(path('M420 470C380 420 330 410 300 430C340 440 380 450 420 470z', K))
+    g += ''.join(drop(x, y, s) for x, y, s in ((330, 560, .8), (500, 570, 1.2), (670, 560, .8), (105, 770, 1), (895, 770, 1)))
+    g += star(400, 160, 50) + star(720, 200, 36) + star(500, 820, 44)
+    flash('bloom', g)
+
+
+# New drawings go after the logo, so its random grass stays the same.
+for draw in (gopher, moth, bell, web, flower, hexes, peaks, bars, halves, logo, cat, devil, lunar, bloom, diamonds):
     draw()
 for f in sorted(OUT.glob('*.svg')):
     print(f.name, f.stat().st_size // 1024, 'KB')
