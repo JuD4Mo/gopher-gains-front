@@ -119,7 +119,9 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
     .tog { display: flex; align-items: baseline; gap: 14px; flex: 1; text-align: left; min-height: 56px; min-width: 0; flex-wrap: wrap; }
     .tog .name { font-size: clamp(24px, 3.1vw, 46px); }
     .tog:hover .name { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: fixed; }
+    /* Same column widths in every table, so the numbers line up from one exercise to the next. */
+    th:nth-child(1) { width: 9%; } th:nth-child(2) { width: 30%; } th:nth-child(3) { width: 18%; } th:nth-child(4) { width: 25%; }
     th { text-align: left; font-weight: 400; padding: 2px 0; }
     td { border-top: 1px solid var(--hair); padding: 9px 0; vertical-align: middle; }
     td.num { font-size: clamp(34px, 3.6vw, 54px); }
