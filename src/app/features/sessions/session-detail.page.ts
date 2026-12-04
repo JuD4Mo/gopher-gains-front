@@ -1,12 +1,15 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, concatMap, from, last, of } from 'rxjs';
+import { catchError, concatMap, forkJoin, from, last, of } from 'rxjs';
+import { EffortService } from '../../core/services/effort.service';
 import { ExerciseSetService } from '../../services/exercise-set.service';
 import { ExerciseService } from '../../services/exercise.service';
+import { RoutineExerciseService } from '../../services/routine-exercise.service';
 import { SessionService } from '../../services/session.service';
 import type { ExerciseSet } from '../../models/exercise-set.model';
 import type { Exercise } from '../../models/exercise.model';
+import type { RoutineExercise } from '../../models/routine-exercise.model';
 import type { WorkoutSession } from '../../models/session.model';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent } from '../../shared/components/ui';
@@ -14,15 +17,7 @@ import { apiMessage, capital, fullDate, number, pad, weekday } from '../../share
 import { ToastService } from '../../shared/services/toast.service';
 import { SetEntryComponent, type SetValues } from './set-entry.component';
 
-export interface RoutineExerciseFromState {
-  routineId: number;
-  exerciseId: number;
-  stepNumber: number;
-  exerciseName: string;
-  muscleGroup: string;
-}
-
-interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[]; step: number; }
+interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[]; }
 
 @Component({
   selector: 'app-session-detail',
@@ -45,29 +40,31 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
           </div>
         </header>
 
-        <div class="tally note"><span>{{ sets().length }} {{ sets().length === 1 ? 'set' : 'sets' }}</span><span>{{ logged() }} {{ logged() === 1 ? 'exercise' : 'exercises' }}</span><span>{{ num(volume()) }} kg moved</span></div>
+        <div class="tally note"><span>{{ sets().length }} {{ sets().length === 1 ? 'set' : 'sets' }}</span><span>{{ logged() }} {{ logged() === 1 ? 'exercise' : 'exercises' }}</span><span>{{ num(volume()) }} kg moved</span>@if (planned().length) { <span>Routine: {{ filled() }} of {{ planned().length }} exercises filled</span> }
+          <span class="scale" role="group" aria-label="Effort scale">Effort in @for (x of effort.scales; track x) { <button type="button" class="link" [attr.aria-pressed]="effort.scale() === x" (click)="effort.set(x)">{{ x }}</button> }</span></div>
         <app-error [message]="error()" />
+        @if (!open()) { <p class="note locked">This session is finished, so its sets are a record and cannot change. You can still edit the notes.</p> }
 
         @for (b of blocks(); track b.id; let i = $index) {
-          <section class="ex">
+          <section class="ex" [id]="'ex' + b.id">
             <div class="exh">
               <button type="button" class="tog" [attr.aria-expanded]="!closed().has(b.id)" (click)="toggle(b.id)">
                 <span class="note">{{ pad(i + 1) }}</span><span class="name">{{ b.name }}</span><span class="note">{{ capital(b.muscle) }}</span>
               </button>
-              @if (b.sets.length) { <button type="button" class="link bad" (click)="confirmDeleteExercise(b)" [attr.aria-label]="'Delete all sets of ' + b.name">Delete all</button> }
+              @if (b.sets.length && open()) { <button type="button" class="link bad" (click)="confirmDeleteExercise(b)" [attr.aria-label]="'Delete all sets of ' + b.name">Delete all</button> }
             </div>
             @if (!closed().has(b.id)) {
               @if (b.sets.length) {
                 <table>
-                  <thead class="note"><tr><th scope="col">Set</th><th scope="col">Weight</th><th scope="col">Reps</th><th scope="col">RIR</th><th><span class="sr">Actions</span></th></tr></thead>
+                  <thead class="note"><tr><th scope="col">Set</th><th scope="col">Weight</th><th scope="col">Reps</th><th scope="col">{{ effort.scale() }}</th>@if (open()) { <th><span class="sr">Actions</span></th> }</tr></thead>
                   <tbody>
                     @for (set of b.sets; track set.id) {
                       @if (editing()?.id === set.id) {
                         <tr><td colspan="5" class="full"><app-set-entry label="Save set" [start]="editStart()" [busy]="busy()" (saved)="saveEdit($event)" (cancel)="editing.set(null)" /></td></tr>
                       } @else {
                         <tr>
-                          <td class="note">{{ set.stepNumber }}</td><td class="num">{{ set.weight }}<small>kg</small></td><td class="num">{{ set.repetitions }}</td><td class="num">{{ set.rir }}</td>
-                          <td class="do"><button type="button" class="link" (click)="startEdit(set)" [attr.aria-label]="'Edit set ' + set.stepNumber">Edit</button><button type="button" class="link bad" (click)="confirmDeleteSet(b, set)" [attr.aria-label]="'Delete set ' + set.stepNumber">Delete</button></td>
+                          <td class="note">{{ set.stepNumber }}</td><td class="num">{{ set.weight }}<small>kg</small></td><td class="num">{{ set.repetitions }}</td><td class="num" [class.failed]="set.toFailure">{{ set.toFailure ? 'Failure' : effort.convert(set.rir) }}</td>
+                          @if (open()) { <td class="do"><button type="button" class="link" (click)="startEdit(set)" [attr.aria-label]="'Edit set ' + set.stepNumber">Edit</button><button type="button" class="link bad" (click)="confirmDeleteSet(b, set)" [attr.aria-label]="'Delete set ' + set.stepNumber">Delete</button></td> }
                         </tr>
                       }
                     }
@@ -75,11 +72,15 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
                 </table>
               }
               @if (adding() === b.id) { <app-set-entry [start]="addStart()" [busy]="busy()" (saved)="addSet($event)" (cancel)="adding.set(0)" /> }
-              @else { <button type="button" class="btn line plus" (click)="startAdd(b.id)">Log set {{ nextStep(b.id) }}</button> }
+              @else if (open()) {
+                <div class="acts"><button type="button" class="btn line plus" (click)="startAdd(b.id)">Log set {{ nextStep(b.id) }}</button>
+                  @if (s.status === 'in_progress' && b.id === lastLogged()) { @if (nextBlock(); as n) { <button type="button" class="btn plus" (click)="goTo(n.id)">Next: {{ n.name }}</button> } }</div>
+              }
             }
           </section>
         } @empty {
-          <app-empty title="Nothing yet" message="Choose an exercise and log the first set." art="bell"><button type="button" class="btn big" (click)="openChoose()">Choose exercise</button></app-empty>
+          @if (open()) { <app-empty title="Nothing yet" message="Choose an exercise and log the first set." art="bell"><button type="button" class="btn big" (click)="openChoose()">Choose exercise</button></app-empty> }
+          @else { <app-empty title="Nothing logged" message="This session ended without sets." art="bell" /> }
         }
 
         @if (choosing()) {
@@ -111,6 +112,9 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
     .clock { display: grid; justify-items: end; gap: 6px; }
     .clock .num { font-size: clamp(54px, 7vw, 116px); }
     .tally { display: flex; flex-wrap: wrap; gap: 4px 30px; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 10px 0; margin-bottom: 24px; color: var(--ink); }
+    .scale { display: flex; gap: 10px; margin-left: auto; } .scale button { min-height: 0; } .scale [aria-pressed='false'] { color: var(--soft); text-decoration: none; } .scale [aria-pressed='true'] { font-weight: 700; }
+    td.num.failed { font-size: clamp(20px, 2.2vw, 32px); }
+    .locked { margin: -8px 0 18px; }
     .ex { padding: 12px 0 30px; border-bottom: 1px solid var(--hair); }
     .exh { display: flex; align-items: center; gap: 18px; justify-content: space-between; }
     .tog { display: flex; align-items: baseline; gap: 14px; flex: 1; text-align: left; min-height: 56px; min-width: 0; flex-wrap: wrap; }
@@ -140,7 +144,11 @@ export class SessionDetailPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly sessionService = inject(SessionService);
   private readonly setService = inject(ExerciseSetService);
+  private readonly routineExerciseService = inject(RoutineExerciseService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly exerciseService = inject(ExerciseService);
+  protected readonly effort = inject(EffortService);
   private readonly toast = inject(ToastService);
   private readonly dialog = viewChild.required(ConfirmDialogComponent);
 
@@ -154,7 +162,8 @@ export class SessionDetailPage implements OnInit {
   protected readonly sets = signal<ExerciseSet[]>([]);
   private readonly exercises = signal<Exercise[]>([]);
   private readonly allSessions = signal<WorkoutSession[]>([]);
-  private readonly planned = signal<RoutineExerciseFromState[]>([]);
+  protected readonly planned = signal<RoutineExercise[]>([]);
+  protected readonly lastLogged = signal(0);
   private readonly extra = signal<number[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -164,33 +173,47 @@ export class SessionDetailPage implements OnInit {
   protected readonly filter = signal('');
   protected readonly closed = signal<Set<number>>(new Set());
   protected readonly adding = signal(0);
-  protected readonly addStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null });
+  protected readonly addStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false });
   protected readonly editing = signal<ExerciseSet | null>(null);
-  protected readonly editStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null });
+  protected readonly editStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false });
   protected readonly energy = signal(0);
   protected readonly notes = signal('');
   private readonly now = signal(Date.now());
   private id = 0;
 
+  /** Only an open session can change its sets. */
+  protected readonly open = computed(() => this.session()?.status === 'in_progress');
   protected readonly volume = computed(() => this.sets().reduce((a, s) => a + s.weight * s.repetitions, 0));
   protected readonly logged = computed(() => new Set(this.sets().map((s) => s.exerciseId)).size);
 
   /** Routine exercises first in their order, then anything else in the order it was trained. */
   protected readonly blocks = computed<Block[]>(() => {
     const byId = new Map(this.exercises().map((e) => [e.id, e]));
-    const plan = this.planned();
+    const done = new Set(this.sets().map((s) => s.exerciseId));
+    // A finished session only shows what was really trained.
+    const plan = this.planned().filter((p) => this.session()?.status === 'in_progress' || done.has(p.exerciseId));
     const trained = [...this.sets()].sort((a, b) => a.id - b.id).map((s) => s.exerciseId);
     const ids = [...new Set([...plan.map((p) => p.exerciseId), ...trained, ...this.extra()])];
     return ids.map((id) => {
-      const p = plan.find((x) => x.exerciseId === id);
       return {
         id,
-        name: byId.get(id)?.name ?? p?.exerciseName ?? `Exercise ${id}`,
-        muscle: byId.get(id)?.muscleGroup ?? p?.muscleGroup ?? '',
-        step: p?.stepNumber ?? 0,
+        name: byId.get(id)?.name ?? `Exercise ${id}`,
+        muscle: byId.get(id)?.muscleGroup ?? '',
         sets: this.sets().filter((s) => s.exerciseId === id).sort((a, b) => a.stepNumber - b.stepNumber),
       };
     });
+  });
+
+  protected readonly filled = computed(() => {
+    const done = new Set(this.sets().map((s) => s.exerciseId));
+    return this.planned().filter((p) => done.has(p.exerciseId)).length;
+  });
+
+  /** The first exercise still empty after the last one logged; if none, the first empty one. */
+  protected readonly nextBlock = computed<Block | undefined>(() => {
+    const list = this.blocks();
+    const at = list.findIndex((b) => b.id === this.lastLogged());
+    return [...list.slice(at + 1), ...list.slice(0, at + 1)].find((b) => b.sets.length === 0);
   });
 
   protected readonly options = computed(() => {
@@ -219,9 +242,6 @@ export class SessionDetailPage implements OnInit {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
 
-    const state = history.state as { routineExercises?: RoutineExerciseFromState[] } | null;
-    this.planned.set(state?.routineExercises ?? []);
-
     this.exerciseService.getAll({ limit: 5000 }).subscribe({
       next: (res) => this.exercises.set(res.data),
       error: (err) => this.error.set(apiMessage(err)),
@@ -232,8 +252,26 @@ export class SessionDetailPage implements OnInit {
 
   private load() {
     this.sessionService.getById(this.id).subscribe({
-      next: (res) => { this.session.set(res.data); this.notes.set(res.data.observations ?? ''); this.loadSets(); },
+      next: (res) => { this.session.set(res.data); this.notes.set(res.data.observations ?? ''); this.loadTraining(res.data); },
       error: (err) => { this.loadError.set(apiMessage(err)); this.loading.set(false); },
+    });
+  }
+
+  private loadTraining(s: WorkoutSession) {
+    forkJoin({
+      plan: s.routineId ? this.routineExerciseService.getByRoutine(s.routineId).pipe(catchError((e) => { this.error.set(apiMessage(e)); return of(null); })) : of(null),
+      sets: this.setService.getAll({ wsessionId: this.id, limit: 1000 }),
+    }).subscribe({
+      next: ({ plan, sets }) => {
+        this.planned.set([...(plan?.data ?? [])].sort((a, b) => a.stepNumber - b.stepNumber));
+        this.sets.set(sets.data);
+        // An exercise stays on screen even if all its sets are deleted later.
+        this.extra.set([...new Set(sets.data.map((x) => x.exerciseId))]);
+        this.loading.set(false);
+        const next = this.nextBlock();
+        if (s.status === 'in_progress' && next) this.startAdd(next.id);
+      },
+      error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
     });
   }
 
@@ -262,26 +300,36 @@ export class SessionDetailPage implements OnInit {
     return Math.max(0, ...this.sets().filter((s) => s.exerciseId === id).map((s) => s.stepNumber)) + 1;
   }
 
+  protected goTo(id: number) {
+    this.closed.update((c) => { const n = new Set(c); n.delete(id); return n; });
+    this.startAdd(id);
+    afterNextRender(() => {
+      const box = this.host.nativeElement.querySelector<HTMLElement>(`#ex${id}`);
+      box?.scrollIntoView({ block: 'center' });
+      box?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
+    }, { injector: this.injector });
+  }
+
   /** Opens the entry with the numbers of the previous set, so repeating it takes one tap. */
   protected startAdd(id: number) {
     this.editing.set(null);
     const prev = this.blocks().find((b) => b.id === id)?.sets.at(-1);
-    this.addStart.set(prev ? { weight: prev.weight, repetitions: prev.repetitions, rir: prev.rir } : { weight: 0, repetitions: 0, rir: null });
+    this.addStart.set(prev ? { weight: prev.weight, repetitions: prev.repetitions, rir: prev.rir, toFailure: false } : { weight: 0, repetitions: 0, rir: null, toFailure: false });
     this.adding.set(id);
   }
 
   protected addSet(v: SetValues) {
     const exerciseId = this.adding();
     this.busy.set(true); this.error.set(null);
-    this.setService.create({ wsessionId: this.id, exerciseId, weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, stepNumber: this.nextStep(exerciseId) }).subscribe({
-      next: (res) => { this.busy.set(false); this.adding.set(0); this.sets.update((s) => [...s, res.data]); },
+    this.setService.create({ wsessionId: this.id, exerciseId, weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, toFailure: v.toFailure, stepNumber: this.nextStep(exerciseId) }).subscribe({
+      next: (res) => { this.busy.set(false); this.adding.set(0); this.lastLogged.set(exerciseId); this.sets.update((s) => [...s, res.data]); },
       error: this.fail,
     });
   }
 
   protected startEdit(set: ExerciseSet) {
     this.adding.set(0);
-    this.editStart.set({ weight: set.weight, repetitions: set.repetitions, rir: set.rir });
+    this.editStart.set({ weight: set.weight, repetitions: set.repetitions, rir: set.rir, toFailure: set.toFailure });
     this.editing.set(set);
   }
 
@@ -289,7 +337,7 @@ export class SessionDetailPage implements OnInit {
     const set = this.editing();
     if (!set) return;
     this.busy.set(true); this.error.set(null);
-    this.setService.update(set.id, { weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined }).subscribe({
+    this.setService.update(set.id, { weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, toFailure: v.toFailure }).subscribe({
       next: () => { this.busy.set(false); this.editing.set(null); this.toast.show('Set updated'); this.loadSets(); },
       error: this.fail,
     });

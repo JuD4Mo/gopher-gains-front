@@ -7,11 +7,14 @@ export interface WorkoutSession {
   endTime: string | null;
   status: SessionStatus;
   observations: string | null;
+  /** The routine this session follows, if any. */
+  routineId: number | null;
 }
 
 export interface CreateWorkoutSessionDto {
   /** Only an admin may choose it. */
   userId?: number;
+  routineId?: number;
   observations?: string;
 }
 

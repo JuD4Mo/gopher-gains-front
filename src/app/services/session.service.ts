@@ -9,7 +9,7 @@ export class SessionService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/sessions`;
 
-  getAll(params?: { userId?: number; status?: string; order?: string; limit?: number; page?: number }) {
+  getAll(params?: { userId?: number; status?: string; order?: string; from?: string; to?: string; limit?: number; page?: number }) {
     let httpParams = new HttpParams();
     if (params) {
       Object.entries(params).forEach(([k, v]) => {

@@ -30,7 +30,7 @@ import { dayNum, minutesOf, monthYear, number } from '../../shared/format';
           } @else if (first(); as r) {
             <p class="note">From your routines. {{ r.frequency }} days a week, {{ moves() }} {{ moves() === 1 ? 'exercise' : 'exercises' }}.</p>
             <h2 class="shout">{{ r.name }}</h2>
-            <div class="acts"><a routerLink="/sessions/new" class="btn big">Begin session</a><a [routerLink]="['/routines', r.id]" class="link">See the routine</a></div>
+            <div class="acts"><a routerLink="/sessions/new" [queryParams]="{ routine: r.id }" class="btn big">Begin session</a><a [routerLink]="['/routines', r.id]" class="link">See the routine</a></div>
           } @else {
             <p class="note">No routines yet.</p>
             <h2 class="shout">Write your first routine</h2>

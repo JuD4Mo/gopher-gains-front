@@ -1,6 +1,6 @@
-import { Component, DestroyRef, OnInit, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { SessionService } from '../../services/session.service';
@@ -12,16 +12,20 @@ import { PaginationComponent } from '../../shared/components/pagination.componen
 import { EmptyComponent, ErrorComponent, LoadingComponent, PageHeadComponent, TabsComponent } from '../../shared/components/ui';
 import { apiMessage, dayLabel, minutesOf } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
+import { SessionCalendarComponent, thisMonth } from './session-calendar.component';
 
 @Component({
   selector: 'app-session-list',
-  imports: [RouterLink, PageHeadComponent, TabsComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent, ConfirmDialogComponent],
+  imports: [RouterLink, PageHeadComponent, TabsComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent, ConfirmDialogComponent, SessionCalendarComponent],
   template: `
     <div class="sheet">
       <app-page-head title="Sessions" art="peaks" [note]="total() + (total() === 1 ? ' session.' : ' sessions.')"><a routerLink="/sessions/new" class="btn">New session</a></app-page-head>
-      <div class="bar"><app-tabs label="Status" [options]="statuses" [selected]="status()" (selectedChange)="onStatus($event)" /></div>
+      <div class="bar"><app-tabs label="View" [options]="views" [selected]="view()" (selectedChange)="go($event, month())" /><app-tabs label="Status" [options]="statuses" [selected]="status()" (selectedChange)="onStatus($event)" /></div>
       <app-error [message]="error()" />
-      @if (loading()) { <app-loading /> }
+      @if (view() === 'Calendar') {
+        <app-session-calendar [month]="month()" [status]="apiStatus()" [names]="names()" [version]="version()" (monthChange)="go('Calendar', $event)" (remove)="confirmDelete($event)" />
+      }
+      @else if (loading()) { <app-loading /> }
       @else if (sessions().length === 0 && !error()) {
         <app-empty title="No dates" [message]="status() === 'All' ? 'Start a workout to put the first one up.' : 'No sessions with this status.'" art="moth"><a routerLink="/sessions/new" class="btn">New session</a></app-empty>
       } @else {
@@ -63,6 +67,8 @@ import { ToastService } from '../../shared/services/toast.service';
 })
 export class SessionListPage implements OnInit {
   protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly sessionService = inject(SessionService);
   private readonly userService = inject(UserService);
   private readonly destroyRef = inject(DestroyRef);
@@ -75,6 +81,13 @@ export class SessionListPage implements OnInit {
     if (!text) return 'Workout session';
     return text.length > 80 ? text.slice(0, 78).trimEnd() + '…' : text;
   }
+  protected readonly views = ['List', 'Calendar'];
+  /** In the address, so going back from a session returns to the same month. */
+  private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  protected readonly view = computed(() => (this.params().get('view') === 'calendar' ? 'Calendar' : 'List'));
+  protected readonly month = computed(() => { const m = this.params().get('month') ?? ''; return /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : thisMonth(); });
+  protected readonly version = signal(0);
+  protected readonly apiStatus = computed(() => (this.status() === 'All' ? undefined : this.status() === 'Finished' ? 'finished' : 'in_progress'));
   protected readonly statuses = ['All', 'In progress', 'Finished'];
   protected readonly sessions = signal<WorkoutSession[]>([]);
   protected readonly loading = signal(true);
@@ -94,7 +107,7 @@ export class SessionListPage implements OnInit {
   private load() {
     this.loading.set(true); this.error.set(null);
     this.sessionService.getAll({
-      status: this.status() === 'All' ? undefined : this.status() === 'Finished' ? 'finished' : 'in_progress',
+      status: this.apiStatus(),
       page: this.page,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
@@ -106,6 +119,10 @@ export class SessionListPage implements OnInit {
     });
   }
 
+  protected go(view: string, month: string) {
+    const calendar = view === 'Calendar';
+    this.router.navigate([], { queryParams: calendar ? { view: 'calendar', month } : {}, replaceUrl: calendar === (this.view() === 'Calendar') });
+  }
   protected onStatus(v: string) { this.status.set(v); this.page = 1; this.load(); }
   protected onPage(p: number) { this.page = p; this.load(); }
 
@@ -115,7 +132,7 @@ export class SessionListPage implements OnInit {
       message: `"${s.observations || 'Workout session'}" and all its sets will be deleted. This cannot be undone.`,
       confirmText: 'Delete session',
       onConfirm: () => this.sessionService.delete(s.id).subscribe({
-        next: () => { this.toast.show('Session deleted'); this.load(); },
+        next: () => { this.toast.show('Session deleted'); this.version.update((v) => v + 1); this.load(); },
         error: (err) => this.error.set(apiMessage(err)),
       }),
     });

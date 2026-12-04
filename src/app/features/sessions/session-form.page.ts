@@ -1,80 +1,127 @@
-import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
 import { RoutineExerciseService } from '../../services/routine-exercise.service';
+import { RoutineService } from '../../services/routine.service';
 import { SessionService } from '../../services/session.service';
+import { UserRoutineService } from '../../services/user-routine.service';
 import { UserService } from '../../services/user.service';
+import type { Exercise } from '../../models/exercise.model';
+import type { RoutineExercise } from '../../models/routine-exercise.model';
 import type { Routine } from '../../models/routine.model';
 import type { User } from '../../models/user.model';
-import { ErrorComponent, PlateComponent } from '../../shared/components/ui';
+import { ErrorComponent, FindComponent, LoadingComponent, SleeveComponent } from '../../shared/components/ui';
 import { apiMessage } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
-import type { RoutineExerciseFromState } from './session-detail.page';
-import { RoutineSelectionModalComponent } from './routine-selection-modal.component';
 
 @Component({
   selector: 'app-session-form',
-  imports: [RouterLink, FormsModule, ErrorComponent, PlateComponent, RoutineSelectionModalComponent],
+  imports: [RouterLink, FormsModule, ErrorComponent, FindComponent, LoadingComponent, SleeveComponent],
   template: `
     <div class="sheet page">
-      <app-plate art="hexes" />
       <a routerLink="/sessions" class="back">Back to sessions</a>
-      <h1 class="sr">New session</h1>
+      <h1 class="shout">Pick a routine</h1>
       <form (ngSubmit)="onSubmit()">
-        <app-error [message]="error()" />
-        <div class="say shout">
-          <span>Today</span>
-          @if (auth.isAdmin()) { <label><span class="sr">Who is training</span>
+        @if (auth.isAdmin()) {
+          <label class="fld"><span>Who is training</span>
             <select class="in" [(ngModel)]="userId" name="user">
-              <option [ngValue]="0" disabled>who?</option>
               @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }} ({{ u.email }})</option> }
             </select></label>
-          <span>trains</span> }
-          @else { <span>I train</span> }
-          <button type="button" class="in pickr" (click)="openRoutines()">{{ routine()?.name ?? 'no routine' }}</button>
-        </div>
-        @if (moves().length > 0) { <p class="note">{{ moves().length }} {{ moves().length === 1 ? 'exercise' : 'exercises' }}: {{ list() }}.</p> }
-        @else { <p class="note">Choosing a routine is optional. It puts its exercises first while you log.</p> }
-        <label class="fld"><span>Notes, optional. They become the session's name.</span><textarea class="in" rows="2" [(ngModel)]="observations" name="obs"></textarea></label>
-        <div class="acts"><button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Starting' : 'Start session' }}</button><a routerLink="/sessions" class="link">Cancel</a></div>
+        }
+        @if (loading()) { <app-loading /> }
+        @else {
+          @if (routines().length > 8) { <app-find [query]="query()" placeholder="Search routines" (queryChange)="query.set($event)" /> }
+          <div class="rows" role="group" aria-label="Routine">
+            @for (r of visible(); track r.id) {
+              <button type="button" class="rline" [class.on]="picked() === r.id" [attr.aria-pressed]="picked() === r.id" (click)="pick(r.id)">
+                <app-sleeve [seed]="r.id" [bare]="true" />
+                <span class="what"><span class="name">{{ r.name }}</span><span class="note">{{ r.description }}</span></span>
+                <b class="side">{{ picked() === r.id ? 'Chosen' : r.frequency + ' / week' }}</b>
+              </button>
+              @if (picked() === r.id) {
+                <div class="inside">
+                  @if (moves(); as list) {
+                    @if (list.length) { <ol>@for (m of list; track m.exerciseId) { <li>{{ name(m.exerciseId) }}</li> }</ol> }
+                    @else { <p class="note">This routine has no exercises yet. <a [routerLink]="['/routines', r.id]" class="link">Add some</a> or choose them as you go.</p> }
+                  } @else if (!error()) { <p class="note">Loading its exercises.</p> }
+                </div>
+              }
+            } @empty { @if (query()) { <p class="note none">No routines found.</p> } }
+            <button type="button" class="rline plain" [class.on]="picked() === 0" [attr.aria-pressed]="picked() === 0" (click)="pick(0)">
+              <span class="what"><span class="name">No routine</span><span class="note">Choose the exercises as you go.</span></span>
+              @if (picked() === 0) { <b class="side">Chosen</b> }
+            </button>
+          </div>
+          <label class="fld"><span>Session name, optional</span><input class="in" [(ngModel)]="observations" name="obs" [placeholder]="routine()?.name ?? 'Workout session'" /></label>
+        }
+        <app-error [message]="error()" />
+        <div class="acts"><button class="btn big" [disabled]="submitting() || loading() || picked() === null">{{ submitting() ? 'Starting' : 'Start session' }}</button><a routerLink="/sessions" class="link">Cancel</a>
+          @if (!loading() && picked() === null) { <span class="note">Pick a routine to start.</span> }</div>
       </form>
     </div>
-    <app-routine-selection-modal [userId]="userId()" (routineSelected)="onRoutine($event)" />
   `,
   styles: `
-    .page { position: relative; isolation: isolate; overflow: clip; min-height: calc(100dvh - 64px); }
-    .page .plate { position: absolute; z-index: -1; right: -4%; top: 6%; width: min(52vw, 700px); opacity: .25; }
-    form { display: grid; gap: 28px; max-width: 1050px; padding-top: clamp(26px, 4vw, 60px); }
-    .say { font-size: clamp(50px, 8.8vw, 138px); gap: .04em; }
-    .pickr { display: block; text-align: left; overflow: hidden; white-space: nowrap; }
-    .pickr::after { content: ''; }
+    .page { min-height: calc(100dvh - 64px); }
+    h1 { font-size: clamp(50px, 8.8vw, 130px); padding-top: 22px; margin-left: -.03em; }
+    form { display: grid; gap: 28px; max-width: 1050px; padding-top: 26px; }
+    .rline.on, .rline.on:hover { background: var(--field); color: var(--on-field); padding-left: 14px; padding-right: 14px; }
+    .rline.on .note { color: var(--on-field-soft); }
+    .rline.plain { grid-template-columns: minmax(0, 1fr) auto; }
+    .inside { padding: 16px 14px 20px; border-bottom: 1px solid var(--hair); }
+    .inside ol { list-style: decimal; padding-left: 1.6em; columns: 2; column-gap: 40px; }
+    .inside li { padding: 3px 0; break-inside: avoid; }
+    .none { padding: 18px 0; }
+    @media (max-width: 620px) { .inside ol { columns: 1; } .rline.plain { grid-template-columns: minmax(0, 1fr); } .rline.plain .side { grid-column: 1; } }
   `,
 })
 export class SessionFormPage implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly sessionService = inject(SessionService);
+  private readonly routineService = inject(RoutineService);
   private readonly routineExerciseService = inject(RoutineExerciseService);
+  private readonly userRoutineService = inject(UserRoutineService);
   private readonly exerciseService = inject(ExerciseService);
   private readonly userService = inject(UserService);
   private readonly toast = inject(ToastService);
-  private readonly modal = viewChild.required(RoutineSelectionModalComponent);
 
   protected readonly users = signal<User[]>([]);
+  protected readonly routines = signal<Routine[]>([]);
+  private readonly exercises = signal<Map<number, Exercise>>(new Map());
+  protected readonly loading = signal(true);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly routine = signal<Routine | null>(null);
-  protected readonly moves = signal<RoutineExerciseFromState[]>([]);
+  protected readonly query = signal('');
+  /** null: nothing chosen yet. 0: train without a routine. */
+  protected readonly picked = signal<number | null>(null);
+  protected readonly moves = signal<RoutineExercise[] | null>(null);
   protected readonly userId = signal(0);
   protected readonly observations = signal('');
 
-  protected list(): string { return this.moves().map((m) => m.exerciseName).join(', '); }
+  protected readonly routine = computed(() => this.routines().find((r) => r.id === this.picked()));
+  protected readonly visible = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    return this.routines().filter((r) => !q || r.name.toLowerCase().includes(q));
+  });
 
   ngOnInit() {
     this.userId.set(this.auth.me()?.id ?? 0);
+    const wanted = Number(this.route.snapshot.queryParamMap.get('routine'));
+    this.routineService.getAll({ limit: 1000 }).subscribe({
+      next: (res) => {
+        this.routines.set(res.data);
+        this.loading.set(false);
+        if (res.data.some((r) => r.id === wanted)) this.pick(wanted);
+        else if (res.data.length === 0) this.pick(0);
+      },
+      error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
+    });
+    this.exerciseService.getAll({ limit: 5000 }).pipe(catchError(() => of(null)))
+      .subscribe((res) => this.exercises.set(new Map((res?.data ?? []).map((e) => [e.id, e]))));
     if (!this.auth.isAdmin()) return;
     this.userService.getAll({ limit: 100 }).subscribe({
       next: (res) => this.users.set(res.data),
@@ -82,33 +129,38 @@ export class SessionFormPage implements OnInit {
     });
   }
 
-  protected openRoutines() { this.modal().open(); }
+  protected name(id: number): string { return this.exercises().get(id)?.name ?? `Exercise ${id}`; }
 
-  protected onRoutine(routine: Routine) {
-    this.routine.set(routine);
-    this.moves.set([]);
-    forkJoin({ moves: this.routineExerciseService.getByRoutine(routine.id), all: this.exerciseService.getAll({ limit: 1000 }) }).subscribe({
-      next: ({ moves, all }) => {
-        if (this.routine()?.id !== routine.id) return;
-        const byId = new Map(all.data.map((e) => [e.id, e]));
-        this.moves.set(moves.data.map((m) => ({
-          routineId: m.routineId, exerciseId: m.exerciseId, stepNumber: m.stepNumber,
-          exerciseName: byId.get(m.exerciseId)?.name ?? `Exercise ${m.exerciseId}`,
-          muscleGroup: byId.get(m.exerciseId)?.muscleGroup ?? '',
-        })).sort((a, b) => a.stepNumber - b.stepNumber));
-      },
-      error: (err) => this.error.set(apiMessage(err)),
+  protected pick(id: number) {
+    if (this.picked() === id) return;
+    this.picked.set(id); this.moves.set(null); this.error.set(null);
+    if (!id) return;
+    this.routineExerciseService.getByRoutine(id).subscribe({
+      next: (res) => { if (this.picked() === id) this.moves.set([...(res.data ?? [])].sort((a, b) => a.stepNumber - b.stepNumber)); },
+      error: (err) => { if (this.picked() === id) this.error.set(apiMessage(err)); },
     });
   }
 
+  /** Training someone else: they need the routine assigned, or they could not see it. */
+  private share(routineId: number) {
+    const userId = this.userId();
+    if (!routineId || !this.auth.isAdmin() || userId === this.auth.me()?.id) return of(null);
+    return this.userRoutineService.getByUser(userId).pipe(
+      switchMap((res) => (res.data ?? []).some((x) => x.routineId === routineId) ? of(null)
+        : this.userRoutineService.assign({ userId, routineId }).pipe(map(() => null))));
+  }
+
   protected onSubmit() {
+    const routineId = this.picked();
+    if (routineId === null) return;
     if (this.auth.isAdmin() && !this.userId()) { this.error.set('Choose who is training.'); return; }
     this.submitting.set(true); this.error.set(null);
-    this.sessionService.create({ userId: this.auth.isAdmin() ? this.userId() : undefined, observations: this.observations() || undefined }).subscribe({
-      next: (res) => {
-        this.toast.show('Session started');
-        this.router.navigate(['/sessions', res.data.id], this.moves().length ? { state: { routineExercises: this.moves() } } : {});
-      },
+    this.share(routineId).pipe(switchMap(() => this.sessionService.create({
+      userId: this.auth.isAdmin() ? this.userId() : undefined,
+      routineId: routineId || undefined,
+      observations: this.observations().trim() || this.routine()?.name,
+    }))).subscribe({
+      next: (res) => { this.toast.show('Session started'); this.router.navigate(['/sessions', res.data.id]); },
       error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
     });
   }

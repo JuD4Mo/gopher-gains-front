@@ -40,20 +40,27 @@ const NAV: NavItem[] = [
       <button type="button" class="burger" aria-haspopup="dialog" (click)="openMenu()">Menu</button>
     </header>
 
-    <dialog #menu aria-label="Menu" (close)="open.set(false)">
+    <dialog #menu class="side-menu" aria-label="Menu" (close)="open.set(false)" (click)="$event.target === menu && closeMenu()">
       @if (open()) {
-        <div class="menu on-field black">
-          <div class="row"><span class="note">{{ auth.me()?.name ?? '' }} {{ auth.me()?.lastName ?? '' }}{{ auth.me() ? ', ' : '' }}{{ auth.isAdmin() ? 'administrator' : 'member' }}</span><button type="button" class="link" (click)="closeMenu()">Close</button></div>
-          <ol>
-            @for (item of items(); track item.route; let i = $index) {
-              <li><a class="shout" [routerLink]="item.route" [class.on]="active(item.route)" (click)="closeMenu()"><span class="note">{{ i + 1 }}</span>{{ item.label }}</a></li>
+        <div class="menu">
+          <div class="top">
+            <p><b>{{ auth.me()?.name ?? '' }} {{ auth.me()?.lastName ?? '' }}</b><span class="note">{{ auth.isAdmin() ? 'Administrator' : 'Member' }}</span></p>
+            <button type="button" class="shut" aria-label="Close menu" (click)="closeMenu()"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2" /></svg></button>
+          </div>
+          <nav aria-label="Menu">
+            @for (item of items(); track item.route) {
+              <a [routerLink]="item.route" [class.on]="active(item.route)" [attr.aria-current]="active(item.route) ? 'page' : null" (click)="closeMenu()">{{ item.label }}</a>
             }
-          </ol>
-          <div class="acts">
-            <a routerLink="/sessions/new" class="btn" (click)="closeMenu()">Start workout</a>
-            <button type="button" class="link" (click)="theme.toggle()">{{ theme.theme() === 'dark' ? 'Light theme' : 'Dark theme' }}</button>
-            <a routerLink="/account" class="link" (click)="closeMenu()">Account</a>
-            <button type="button" class="link" (click)="auth.logout()">Sign out</button>
+          </nav>
+          <div class="low">
+            <div class="line"><span>Theme</span>
+              <span class="two" role="group" aria-label="Theme">
+                <button type="button" [attr.aria-pressed]="theme.theme() === 'light'" (click)="theme.theme() === 'dark' && theme.toggle()">Light</button>
+                <button type="button" [attr.aria-pressed]="theme.theme() === 'dark'" (click)="theme.theme() === 'light' && theme.toggle()">Dark</button>
+              </span></div>
+            <a class="line" routerLink="/account" [attr.aria-current]="active('/account') ? 'page' : null" (click)="closeMenu()">Account</a>
+            <button type="button" class="line" (click)="auth.logout()">Sign out</button>
+            <a routerLink="/sessions/new" class="btn wide" (click)="closeMenu()">Start workout</a>
           </div>
         </div>
       }

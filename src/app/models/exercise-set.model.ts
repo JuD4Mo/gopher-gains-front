@@ -6,6 +6,8 @@ export interface ExerciseSet {
   weight: number;
   repetitions: number;
   rir: number;
+  /** The last repetition was tried and missed. Not the same as RIR 0. */
+  toFailure: boolean;
   createdAt: string;
 }
 
@@ -15,6 +17,7 @@ export interface CreateExerciseSetDto {
   weight: number;
   repetitions: number;
   rir?: number;
+  toFailure?: boolean;
   stepNumber: number;
 }
 
@@ -22,6 +25,7 @@ export interface UpdateExerciseSetDto {
   weight?: number;
   repetitions?: number;
   rir?: number;
+  toFailure?: boolean;
   stepNumber?: number;
 }
 

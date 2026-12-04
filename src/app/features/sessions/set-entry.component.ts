@@ -1,9 +1,13 @@
-import { Component, effect, input, output, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { EffortService } from '../../core/services/effort.service';
 
-export interface SetValues { weight: number; repetitions: number; rir: number | null; }
+export interface SetValues { weight: number; repetitions: number; rir: number | null; toFailure: boolean; }
 
-/** Weight, reps and RIR with big targets. Enter saves. */
+/** Between 0 and 10, in halves. */
+const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) / 2));
+
+/** Weight, reps and effort with big targets. Enter saves. */
 @Component({
   selector: 'app-set-entry',
   imports: [FormsModule],
@@ -13,30 +17,48 @@ export interface SetValues { weight: number; repetitions: number; rir: number | 
         <input [id]="uid + 'w'" class="num" type="number" inputmode="decimal" step="any" min="0" name="w" [(ngModel)]="weight" (focus)="$any($event.target).select()" /><button type="button" aria-label="More weight" (click)="bump(weight, 2.5)">+</button></div></div>
       <div class="cell"><label [for]="uid + 'r'">Reps</label><div><button type="button" aria-label="Fewer reps" (click)="bump(reps, -1)">−</button>
         <input [id]="uid + 'r'" class="num" type="number" inputmode="numeric" min="0" name="r" [(ngModel)]="reps" (focus)="$any($event.target).select()" /><button type="button" aria-label="More reps" (click)="bump(reps, 1)">+</button></div></div>
-      <div class="cell"><label [for]="uid + 'i'">RIR, 0 to 10</label><div><button type="button" aria-label="Lower RIR" (click)="bump(rir, -1)">−</button>
-        <input [id]="uid + 'i'" class="num" type="number" inputmode="numeric" min="0" max="10" placeholder="3" name="i" [(ngModel)]="rir" (focus)="$any($event.target).select()" /><button type="button" aria-label="Higher RIR" (click)="bump(rir, 1)">+</button></div></div>
+      <div class="cell eff">
+        <div class="ehd"><label [for]="failure() ? uid + 'f' : uid + 'i'">Effort</label>
+          <span class="scale" role="group" aria-label="Effort scale">@for (x of effort.scales; track x) { <button type="button" [attr.aria-pressed]="effort.scale() === x" (click)="effort.set(x)">{{ x }}</button> }</span></div>
+        @if (failure()) { <div class="step fail"><span class="num">Failure</span></div> }
+        @else {
+          <div class="step"><button type="button" [attr.aria-label]="'Lower ' + effort.scale()" (click)="bumpEffort(-1)">−</button>
+            <input [id]="uid + 'i'" class="num" type="number" inputmode="decimal" step="any" min="0" max="10" [attr.aria-label]="effort.scale() + ', 0 to 10'" [placeholder]="effort.convert(3)" name="i" [ngModel]="shown()" (ngModelChange)="type($event)" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'Higher ' + effort.scale()" (click)="bumpEffort(1)">+</button></div>
+        }
+        <label class="check"><input [id]="uid + 'f'" type="checkbox" name="f" [(ngModel)]="failure" />Failure: I tried one more rep and missed it</label>
+      </div>
+      @if (bad()) { <p class="bad" role="alert">{{ effort.scale() }} goes from 0 to 10.</p> }
       <div class="end"><button class="btn big wide" [disabled]="busy()">{{ busy() ? 'Saving' : label() }}</button><button type="button" class="link" (click)="cancel.emit()">Cancel</button></div>
     </form>
   `,
   styles: `
     .entry { background: var(--field); color: var(--on-field); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(170px, .9fr); gap: 20px; padding: 18px 20px; }
     label { font-weight: 700; font-size: 15px; }
-    .cell > div { display: flex; align-items: center; border-bottom: 3px solid var(--on-field-soft); }
-    .cell > div:focus-within { border-color: var(--on-field); }
+    .cell > div:not(.ehd) { display: flex; align-items: center; border-bottom: 3px solid var(--on-field-soft); }
+    .cell > div:not(.ehd):focus-within { border-color: var(--on-field); }
+    .ehd { display: flex; justify-content: space-between; align-items: baseline; }
+    .scale { display: flex; gap: 12px; }
+    .cell .scale button { width: auto; height: auto; min-height: 24px; font-size: 15px; line-height: 1.4; padding: 0 2px; color: var(--on-field-soft); border-bottom: 3px solid transparent; }
+    .cell .scale button[aria-pressed='true'] { color: var(--on-field); font-weight: 700; border-color: var(--on-field); }
+    .cell .scale button:hover { background: none; color: var(--on-field); text-decoration: underline; }
+    .fail { min-height: 88px; justify-content: center; } .fail .num { font-size: clamp(30px, 3.2vw, 46px); }
+    .bad { grid-column: 1 / -1; order: 5; margin: 0; font-weight: 700; color: inherit; }
+    .check { display: flex; gap: 9px; align-items: center; font-weight: 400; font-size: 14px; line-height: 1.25; padding-top: 10px; min-height: 44px; cursor: pointer; }
+    .check input { width: 20px; height: 20px; flex: none; appearance: auto; padding: 0; accent-color: var(--live); }
     .cell button { width: 48px; height: 56px; font-size: 30px; line-height: 1; flex: none; }
     .cell button:hover { background: var(--on-field); color: var(--field); }
-    input { width: 100%; min-width: 0; background: transparent; border: 0; text-align: center; font-size: clamp(40px, 4.4vw, 62px); padding: 6px 0; color: inherit; appearance: textfield; -moz-appearance: textfield; }
-    input:focus { outline: 0; }
+    .cell input.num { width: 100%; min-width: 0; background: transparent; border: 0; text-align: center; font-size: clamp(40px, 4.4vw, 62px); padding: 6px 0; color: inherit; appearance: textfield; -moz-appearance: textfield; }
+    .cell input.num:focus { outline: 0; }
     input::placeholder { color: var(--on-field-soft); opacity: .7; }
     input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-    .end { display: grid; align-content: end; justify-items: center; }
-    @media (max-width: 860px) { .entry { grid-template-columns: 1fr; gap: 12px; } .cell { display: grid; grid-template-columns: 108px 1fr; align-items: center; } }
+    .end { display: grid; align-content: start; padding-top: 22px; justify-items: center; }
+    @media (max-width: 860px) { .entry { grid-template-columns: 1fr; gap: 12px; } .cell { display: grid; grid-template-columns: 108px 1fr; align-items: center; } .cell.eff { display: block; } .end { padding-top: 0; } .bad { order: 0; } }
   `,
 })
 export class SetEntryComponent {
   private static count = 0;
   protected readonly uid = `set${SetEntryComponent.count++}`;
-  readonly start = input<SetValues>({ weight: 0, repetitions: 0, rir: null });
+  readonly start = input<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false });
   readonly label = input('Log set');
   readonly busy = input(false);
   readonly saved = output<SetValues>();
@@ -44,22 +66,36 @@ export class SetEntryComponent {
 
   protected readonly weight = signal<number | null>(0);
   protected readonly reps = signal<number | null>(0);
+  protected readonly effort = inject(EffortService);
+  /** Always RIR, whatever the scale on screen. */
   protected readonly rir = signal<number | null>(null);
+  protected readonly bad = signal(false);
+  protected readonly failure = signal(false);
+  protected readonly shown = computed(() => { const r = this.rir(); return r === null ? null : this.effort.convert(r); });
 
   constructor() {
     effect(() => {
       const s = this.start();
-      untracked(() => { this.weight.set(s.weight); this.reps.set(s.repetitions); this.rir.set(s.rir); });
+      untracked(() => { this.weight.set(s.weight); this.reps.set(s.repetitions); this.rir.set(s.rir); this.failure.set(s.toFailure); });
     });
   }
 
   protected bump(sig: { (): number | null; set(v: number): void }, by: number) {
-    const top = sig === this.rir ? 10 : Infinity;
-    const from = sig() ?? (sig === this.rir ? 3 : 0);
-    sig.set(Math.min(top, Math.max(0, Number(from) + by)));
+    sig.set(Math.max(0, Number(sig() ?? 0) + by));
+  }
+
+  protected type(v: number | null) { this.bad.set(false); this.rir.set(v === null ? null : this.effort.convert(v)); }
+
+  /** RPE is used with half points. */
+  protected bumpEffort(way: 1 | -1) {
+    const by = this.effort.scale() === 'RPE' ? .5 : 1;
+    this.rir.set(this.effort.convert(clamp((this.shown() ?? this.effort.convert(3)) + way * by)));
   }
 
   protected save() {
-    this.saved.emit({ weight: Number(this.weight() ?? 0), repetitions: Number(this.reps() ?? 0), rir: this.rir() });
+    const r = this.rir();
+    this.bad.set(!this.failure() && r !== null && (r < 0 || r > 10));
+    if (this.bad()) return;
+    this.saved.emit({ weight: Number(this.weight() ?? 0), repetitions: Number(this.reps() ?? 0), rir: r === null ? null : clamp(r), toFailure: this.failure() });
   }
 }
