@@ -32,7 +32,7 @@ import { ToastService } from '../../shared/services/toast.service';
         <form class="form" (ngSubmit)="onSubmit()">
           <div class="body">
             <app-error [message]="error()" />
-            <label class="fld"><span>Name</span><input class="in" [(ngModel)]="name" name="name" maxlength="50" /></label>
+            <label class="fld"><span>Name</span><input class="in" [(ngModel)]="name" name="name" maxlength="100" /></label>
             <fieldset><legend>Muscle group</legend>
               <div class="pick">
                 @for (m of muscles; track m) {
@@ -91,7 +91,7 @@ export class ExerciseFormPage implements OnInit {
   protected onSubmit() {
     const muscleGroup = this.muscle();
     if (!this.name() || !this.description() || !this.tip() || !muscleGroup) { this.error.set('All fields are required.'); return; }
-    if (this.name().length > 50) { this.error.set('The name can have up to 50 characters.'); return; }
+    if (this.name().length > 100) { this.error.set('The name can have up to 100 characters.'); return; }
     const dto: CreateExerciseDto = { name: this.name(), description: this.description(), executionTip: this.tip(), muscleGroup };
     this.submitting.set(true); this.error.set(null);
     (this.isEdit() ? this.exerciseService.update(this.editId, dto) : this.exerciseService.create(dto)).subscribe({
