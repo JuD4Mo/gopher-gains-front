@@ -100,12 +100,14 @@ export class FindComponent {
 @Component({
   selector: 'app-figure',
   template: `<span class="note">{{ label() }}</span><strong class="num">{{ value() }}@if (unit()) {<small>{{ unit() }}</small>}</strong>`,
-  host: { class: 'fig' },
+  host: { class: 'fig', '[style.--chars]': 'chars()' },
 })
 export class FigureComponent {
   readonly label = input.required<string>();
   readonly value = input.required<string | number>();
   readonly unit = input('');
+  /** How wide the number is, in characters, so a long one shrinks to fit its box. */
+  protected readonly chars = computed(() => String(this.value()).length + this.unit().length * .4);
 }
 
 /** A cover and a lettering picked from the routine id, so each routine always keeps its own. */

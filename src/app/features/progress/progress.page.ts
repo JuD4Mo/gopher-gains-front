@@ -195,7 +195,7 @@ export class ProgressPage implements OnInit {
     this.records.set(rows.sort((a, b) => parseFloat(b.weight) - parseFloat(a.weight)).slice(0, 8));
   }
 
-  protected fmt(v: number): string { return v >= 10000 ? `${Math.round(v / 1000)}k` : number(v); }
+  protected fmt(v: number): string { return v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 10000 ? `${Math.round(v / 1000)}k` : number(v); }
 
   /** Weeks (starting Monday) since a fixed date, so consecutive weeks differ by 1 even across years. */
   private weekNumber(d: Date): number {

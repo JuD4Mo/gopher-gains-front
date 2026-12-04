@@ -201,7 +201,8 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 .track .ttl { font-size: clamp(19px, 2.15vw, 31px); min-width: 0; }
 .track .dots { flex: 1; min-width: 20px; border-bottom: 2px dotted var(--edge); translate: 0 -.28em; }
 .track .val { font-stretch: 78%; font-weight: 700; font-size: clamp(17px, 1.7vw, 24px); white-space: nowrap; }
-.track .sub { font: 400 15px var(--type); color: var(--soft); white-space: nowrap; }
+/* Muscle groups: a small label, but bold enough to find at a glance. */
+.track .sub, .muscle { font: 700 13px/1.3 var(--sans); font-stretch: 100%; letter-spacing: .07em; text-transform: uppercase; color: var(--ink); opacity: .72; white-space: nowrap; }
 a.track:hover, button.track:hover { background: var(--field); color: var(--on-field); padding-left: 18px; padding-right: 18px; }
 a.track:hover .no, a.track:hover .sub, button.track:hover .no, button.track:hover .sub { color: var(--on-field-soft); }
 @media (max-width: 620px) { .track { flex-wrap: wrap; gap: 2px 10px; } .track .ttl { flex: 1 1 auto; max-width: calc(100% - 4.6ch); } .track .sub { order: 5; flex-basis: 100%; padding-left: calc(3.4ch + 16px); } }
@@ -235,10 +236,11 @@ a.track:hover .no, a.track:hover .sub, button.track:hover .no, button.track:hove
 
 /* ───────────── Figures ───────────── */
 .figs { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
-.fig { padding: 16px 20px 20px; border-left: 1px solid var(--hair); display: flex; flex-direction: column; justify-content: space-between; gap: 22px; min-width: 0; }
+.fig { container-type: inline-size; padding: 16px 20px 20px; border-left: 1px solid var(--hair); display: flex; flex-direction: column; justify-content: space-between; gap: 22px; min-width: 0; }
 .fig:first-child { border-left: 0; padding-left: 0; }
-.fig .num { font-size: clamp(50px, 5.4vw, 92px); overflow-wrap: anywhere; }
-.fig:first-child .num { font-size: clamp(72px, 11vw, 190px); }
+/* Never split a number: a long one gets smaller to fit its box (about .5em a character). */
+.fig .num { white-space: nowrap; font-size: min(clamp(50px, 5.4vw, 92px), calc(100cqi / (var(--chars, 4) * .52))); }
+.fig:first-child .num { font-size: min(clamp(72px, 11vw, 190px), calc(100cqi / (var(--chars, 4) * .52))); }
 .fig .num small { font-size: .34em; font-weight: 600; padding-left: .15em; letter-spacing: 0; }
 @media (max-width: 860px) { .figs { grid-template-columns: repeat(3, 1fr); } .fig:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--hair); } .fig:nth-child(2) { border-left: 0; padding-left: 0; } }
 @media (max-width: 480px) { .fig { padding: 12px 10px 14px; } .fig .num { font-size: 40px; } .fig .note { font-size: 13px; } }
