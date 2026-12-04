@@ -1,11 +1,11 @@
 # Design
 
-Art direction: the hardcore flyers and covers in the `referencias` folder. Loud where nothing is being read closely (landing, login, empty pages, sleeves): hand-made letters, tattoo flash, heavy grain. Ordered where people work (lists, set logging): *Hyperview* geometry, striped italics, empty space. All drawings are our own; never copy the band's logo, posters or photos.
+Art direction: the hardcore flyers and covers in the `referencias` folder. Loud where nothing is being read closely (landing, login, empty pages, and one cover on a routine's own page): hand-made letters, tattoo flash, heavy grain. Ordered where people work (lists, set logging): *Hyperview* geometry, striped italics, empty space. All drawings are our own; never copy the band's logo, posters or photos.
 
 ## Exploration
 - **Functions:** landing, Keycloak login and sign up with two roles, two dashboards, CRUD of exercises, routines and users (the API has no delete for them), routine steps, assignments, workout sessions with live set logging, progress.
 - **Limits:** the Go API is fixed. Sign in happens on Keycloak, whose pages use the theme in `docker/keycloak/theme`. The API rejects weight or reps of 0. Session energy has no field, so it is never saved. There are no photos.
-- **Opportunities:** exercises read like a tracklist, routines like record sleeves, sessions like tour dates, and forms like a sentence.
+- **Opportunities:** exercises read like a tracklist, each routine has a record sleeve on its own page, sessions like tour dates, and forms like a sentence.
 
 ## Colour
 Forest `#172019`, Deep Green `#304B37`, Bone `#F0EFE7`, Charcoal `#202220`, Muted Sage `#899184`.
@@ -23,7 +23,7 @@ Archivo (variable width and weight) and Courier Prime. Pirata One, Graduate, Cov
 Square corners, no shadows, no cards. 2px ink rules open a block and 1px hairlines divide rows. Solid blocks bleed off one edge, once per page. Light grain covers everything; `.noisy` adds heavy grain to posters.
 
 ## Plates
-`tools/make-art.py` draws the logo, the tattoo flash (`gopher`, `moth`, `bell`, `web`, `flower`) and the geometry (`hexes`, `peaks`, `bars`, `halves`). Plates are CSS masks, so they follow the theme; on dark, flash with a face or body uses its `-sticker` version. After redrawing, copy `gopher-sticker.svg` and `logo-dark.svg` to `docker/keycloak/theme/login/resources/img`. A routine's id picks its sleeve. Photos, if added, should be monochrome halftone.
+`tools/make-art.py` draws the logo, the tattoo flash (`gopher`, `moth`, `bell`, `web`, `flower`) and the geometry (`hexes`, `peaks`, `bars`, `halves`). Plates are CSS masks, so they follow the theme; on dark, flash with a face or body uses its `-sticker` version. After redrawing, copy `gopher-sticker.svg` and `logo-dark.svg` to `docker/keycloak/theme/login/resources/img`. A routine's id picks its sleeve. Lists of routines use the `bare` thumbnail next to the name, never full covers. Photos, if added, should be monochrome halftone.
 
 ## Icons
 None. Actions are words.

@@ -22,9 +22,9 @@ A training log that looks like a hardcore flyer. No badges, no streak emails, no
 
 ## The tour
 
-**Routines are records.** Each one keeps its own cover and its own lettering.
+**Routines are records.** A small cover in the list, the full one when you open it.
 
-![Routines shown as record sleeves](docs/screenshots/routines.webp)
+![Routines in a list, each with a small cover](docs/screenshots/routines.webp)
 
 **Sessions are tour dates.**
 
