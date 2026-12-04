@@ -24,22 +24,17 @@ interface RoutineWithCount extends Routine { count: number; }
             <app-tabs [options]="tabs" [selected]="tab()" (selectedChange)="tab.set($event)" />
             @if (tab() === 'All routines') { <app-find [query]="query()" placeholder="Search routines" (queryChange)="query.set($event)" /> }
           </div>
-          <div class="grid2">
+          <div class="rows">
             @for (r of visible(); track r.id) {
-              <button type="button" [disabled]="assigning()" (click)="choose(r)">
-                <app-sleeve [seed]="r.id" [title]="r.name" />
-                <span class="note">{{ r.count }} {{ r.count === 1 ? 'exercise' : 'exercises' }}, {{ r.type }}</span>
+              <button type="button" class="rline" [disabled]="assigning()" (click)="choose(r)">
+                <app-sleeve [seed]="r.id" [bare]="true" />
+                <span class="what"><span class="name">{{ r.name }}</span><span class="note">{{ r.count }} {{ r.count === 1 ? 'exercise' : 'exercises' }}, {{ r.type }}</span></span>
               </button>
             } @empty { <p class="note">{{ tab() === 'Suggested' ? 'No routines assigned to this person. Look in All routines.' : 'No routines found.' }}</p> }
           </div>
         }
       </div>
     </dialog>
-  `,
-  styles: `
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 44%), 1fr)); gap: 24px; }
-    .grid2 button { text-align: left; display: grid; gap: 8px; align-content: start; }
-    .grid2 button:hover .note { color: var(--ink); text-decoration: underline; }
   `,
 })
 export class RoutineSelectionModalComponent {

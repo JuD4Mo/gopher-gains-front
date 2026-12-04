@@ -205,16 +205,18 @@ a.track:hover .no, a.track:hover .sub, button.track:hover .no, button.track:hove
 .sleeve .rough { font-family: 'IM Fell English SC', serif; font-size: .9em; }
 .sleeve .crushed { font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: .84; }
 .sleeve .cut { display: inline-block; font-weight: 800; text-transform: uppercase; font-size: .78em; line-height: 1; letter-spacing: -.03em; }
-.crate { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(30px, 4vw, 68px) clamp(16px, 2.4vw, 40px); }
-.crate > * { grid-column: span 4; }
-.crate > :nth-child(5n + 1) { grid-column: span 7; }
-.crate > :nth-child(5n + 2) { grid-column: span 5; align-self: end; }
-.crate a .sleeve { transition: translate .3s var(--ease); }
-.crate a:hover .sleeve { translate: 0 -10px; }
-.crate .cap { display: flex; justify-content: space-between; gap: 14px; padding-top: 12px; }
-.crate .cap b { white-space: nowrap; }
-@media (max-width: 720px) { .crate > *, .crate > :nth-child(n) { grid-column: span 6; } .crate > :nth-child(5n + 1) { grid-column: span 12; } }
-@media (max-width: 480px) { .crate > :nth-child(n) { grid-column: span 12; } }
+/* Routines in lists: the name leads, the cover is a thumbnail. */
+.sleeve.bare { --bg: #C6CBBD !important; --fg: #121512 !important; }
+.sleeve.bare .plate { width: 86%; left: 7%; top: 7%; }
+.rows { border-top: 2px solid var(--ink); }
+.rline { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 24px; width: 100%; padding: 14px 0; border-bottom: 1px solid var(--hair); text-align: left; transition: padding .22s var(--ease), background .18s, color .18s; }
+.rline .what { display: grid; gap: 4px; min-width: 0; }
+.rline .name { font-size: clamp(20px, 2.1vw, 31px); }
+.rline .note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rline .side { white-space: nowrap; font-stretch: 78%; font-size: clamp(17px, 1.7vw, 24px); }
+.rline:hover:not(:disabled) { background: var(--field); color: var(--on-field); padding-left: 14px; padding-right: 14px; }
+.rline:hover:not(:disabled) .note { color: var(--on-field-soft); }
+@media (max-width: 620px) { .rline { grid-template-columns: 68px minmax(0, 1fr); gap: 4px 16px; } .rline .side { grid-column: 2; } }
 
 /* ───────────── Figures ───────────── */
 .figs { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }

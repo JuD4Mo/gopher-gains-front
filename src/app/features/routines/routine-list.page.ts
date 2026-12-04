@@ -13,7 +13,7 @@ import { apiMessage } from '../../shared/format';
   imports: [RouterLink, PageHeadComponent, TabsComponent, SleeveComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent],
   template: `
     <div class="sheet">
-      <app-page-head title="Routines" art="hexes" [note]="total() + (total() === 1 ? ' routine.' : ' routines.') + ' Each keeps its own cover.'">
+      <app-page-head title="Routines" art="hexes" [note]="total() + (total() === 1 ? ' routine.' : ' routines.')">
         <a routerLink="/routines/new" class="btn">New routine</a>
       </app-page-head>
       <div class="bar"><app-tabs label="Type" [options]="types" [selected]="type()" (selectedChange)="onType($event)" /></div>
@@ -22,11 +22,12 @@ import { apiMessage } from '../../shared/format';
       @else if (routines().length === 0) {
         <app-empty title="Empty crate" [message]="type() === 'All' ? 'Create a routine to fill it.' : 'No routines of this type.'" art="flower"><a routerLink="/routines/new" class="btn">New routine</a></app-empty>
       } @else {
-        <div class="crate">
+        <div class="rows">
           @for (r of routines(); track r.id) {
-            <a [routerLink]="['/routines', r.id]">
-              <app-sleeve [seed]="r.id" [title]="r.name" />
-              <span class="cap"><span class="note">{{ r.description }}</span><b>{{ r.frequency }} / week</b></span>
+            <a class="rline" [routerLink]="['/routines', r.id]">
+              <app-sleeve [seed]="r.id" [bare]="true" />
+              <span class="what"><span class="name">{{ r.name }}</span><span class="note">{{ r.description }}</span></span>
+              <b class="side">{{ r.frequency }} / week</b>
             </a>
           }
         </div>
@@ -34,7 +35,7 @@ import { apiMessage } from '../../shared/format';
       }
     </div>
   `,
-  styles: `.cap .note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } app-pagination { display: block; padding-top: 30px; }`,
+  styles: `app-pagination { display: block; padding-top: 30px; }`,
 })
 export class RoutineListPage implements OnInit {
   private readonly routineService = inject(RoutineService);

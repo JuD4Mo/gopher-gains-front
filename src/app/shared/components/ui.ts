@@ -121,15 +121,17 @@ const COVERS: { art: Art; bg: string; fg: string; w: string; x: string; y: strin
   selector: 'app-sleeve',
   imports: [PlateComponent],
   template: `
-    <span class="sleeve" [class.top]="c().top" [style.--bg]="c().bg" [style.--fg]="c().fg" [style.--w]="c().w" [style.--x]="c().x" [style.--y]="c().y">
+    <span class="sleeve" [class.bare]="bare()" [class.top]="c().top" [style.--bg]="c().bg" [style.--fg]="c().fg" [style.--w]="c().w" [style.--x]="c().x" [style.--y]="c().y">
       <app-plate [art]="c().art" />
-      <span class="ttl" [style.font-size.cqw]="size()"><span class="tag {{ c().voice }}">{{ title() }}</span></span>
+      @if (!bare()) { <span class="ttl" [style.font-size.cqw]="size()"><span class="tag {{ c().voice }}">{{ title() }}</span></span> }
     </span>
   `,
 })
 export class SleeveComponent {
   readonly seed = input.required<number>();
-  readonly title = input.required<string>();
+  readonly title = input('');
+  /** A small, quiet thumbnail: only the drawing, always in the same two colours. */
+  readonly bare = input(false);
   protected readonly c = computed(() => COVERS[(this.seed() - 1 + COVERS.length * 100) % COVERS.length]);
   protected readonly size = computed(() => (this.title().length > 26 ? 9 : this.title().length > 14 ? 12 : 18));
 }
