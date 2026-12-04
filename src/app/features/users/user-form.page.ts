@@ -27,7 +27,7 @@ import { ToastService } from '../../shared/services/toast.service';
               <a routerLink="/users" class="link">Cancel</a>
             </div>
           </div>
-          <app-plate art="moth" />
+          <app-plate art="cat" />
         </form>
       }
     </div>

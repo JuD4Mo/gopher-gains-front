@@ -5,7 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
 import type { MuscleGroup } from '../../models/api-response.model';
 import type { CreateExerciseDto } from '../../models/exercise.model';
-import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
+import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, type Art } from '../../shared/components/ui';
 import { apiMessage, capital } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
 
@@ -30,7 +30,7 @@ import { ToastService } from '../../shared/services/toast.service';
             <h2 class="shout h2">How to do it well</h2>
             <p class="what">{{ tip() }}</p>
           </div>
-          <app-plate art="bell" />
+          <app-plate [art]="plate()" />
         </div>
       } @else {
         <form class="form" (ngSubmit)="onSubmit()">
@@ -87,6 +87,8 @@ export class ExerciseFormPage implements OnInit {
   protected readonly tip = signal('');
   protected readonly muscle = signal<MuscleGroup | ''>('');
   private editId = 0;
+  /** A different drawing for different exercises, so the pages do not all look alike. */
+  protected readonly plate = signal<Art>('bell');
 
   /** The catalog writes "Target: x. Equipment: y. Also works: z." Shown as rows; any other text stays as it is. */
   protected readonly facts = computed(() => {
@@ -98,6 +100,8 @@ export class ExerciseFormPage implements OnInit {
 
   ngOnInit() {
     this.editId = Number(this.route.snapshot.paramMap.get('id'));
+    const plates: Art[] = ['bell', 'cat', 'devil', 'lunar', 'bloom'];
+    this.plate.set(plates[this.editId % plates.length]);
     if (!this.editId) return;
     this.isEdit.set(true);
     this.loading.set(true);

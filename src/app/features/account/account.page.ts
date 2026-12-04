@@ -26,7 +26,7 @@ import { ToastService } from '../../shared/services/toast.service';
               <div class="acts"><button type="button" class="btn line" (click)="password()">Change password</button></div>
             </div>
           </div>
-          <app-plate art="moth" />
+          <app-plate art="lunar" />
         </form>
       } @else {
         <app-error message="Your account could not be loaded. Reload the page to try again." />

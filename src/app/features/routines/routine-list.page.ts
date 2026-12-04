@@ -13,14 +13,14 @@ import { apiMessage } from '../../shared/format';
   imports: [RouterLink, PageHeadComponent, TabsComponent, SleeveComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent],
   template: `
     <div class="sheet">
-      <app-page-head title="Routines" art="hexes" [note]="total() + (total() === 1 ? ' routine.' : ' routines.')">
+      <app-page-head title="Routines" art="diamonds" [note]="total() + (total() === 1 ? ' routine.' : ' routines.')">
         <a routerLink="/routines/new" class="btn">New routine</a>
       </app-page-head>
       <div class="bar"><app-tabs label="Type" [options]="types" [selected]="type()" (selectedChange)="onType($event)" /></div>
       @if (loading()) { <app-loading /> }
       @else if (error()) { <app-error [message]="error()" /> }
       @else if (routines().length === 0) {
-        <app-empty title="Empty crate" [message]="type() === 'All' ? 'Create a routine to fill it.' : 'No routines of this type.'" art="flower"><a routerLink="/routines/new" class="btn">New routine</a></app-empty>
+        <app-empty title="Empty crate" [message]="type() === 'All' ? 'Create a routine to fill it.' : 'No routines of this type.'" art="bloom"><a routerLink="/routines/new" class="btn">New routine</a></app-empty>
       } @else {
         <div class="rows">
           @for (r of routines(); track r.id) {

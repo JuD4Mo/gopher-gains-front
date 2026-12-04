@@ -41,7 +41,7 @@ import { ToastService } from '../../shared/services/toast.service';
             </div>
           </div>
           @if (isEdit()) { <div><app-sleeve [seed]="id()" [title]="name() || 'Untitled'" /></div> }
-          @else { <app-plate art="flower" /> }
+          @else { <app-plate art="bloom" /> }
         </form>
       }
     </div>

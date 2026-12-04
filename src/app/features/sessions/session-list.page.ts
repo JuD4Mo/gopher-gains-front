@@ -27,7 +27,7 @@ import { SessionCalendarComponent, thisMonth } from './session-calendar.componen
       }
       @else if (loading()) { <app-loading /> }
       @else if (sessions().length === 0 && !error()) {
-        <app-empty title="No dates" [message]="status() === 'All' ? 'Start a workout to put the first one up.' : 'No sessions with this status.'" art="moth"><a routerLink="/sessions/new" class="btn">New session</a></app-empty>
+        <app-empty title="No dates" [message]="status() === 'All' ? 'Start a workout to put the first one up.' : 'No sessions with this status.'" art="devil"><a routerLink="/sessions/new" class="btn">New session</a></app-empty>
       } @else {
         <div class="gigs">
           @for (s of sessions(); track s.id) {

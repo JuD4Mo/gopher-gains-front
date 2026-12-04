@@ -1,7 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
 
-export type Art = 'gopher' | 'moth' | 'bell' | 'web' | 'flower' | 'hexes' | 'peaks' | 'bars' | 'halves';
-const STICKERS: Art[] = ['gopher', 'moth', 'bell', 'flower'];
+export type Art = 'gopher' | 'moth' | 'bell' | 'web' | 'flower' | 'cat' | 'devil' | 'lunar' | 'bloom' | 'hexes' | 'peaks' | 'bars' | 'halves' | 'diamonds';
+const STICKERS: Art[] = ['gopher', 'moth', 'bell', 'flower', 'cat', 'devil', 'lunar', 'bloom'];
 
 /** A one-colour print. Decorative only. */
 @Component({
@@ -118,6 +118,11 @@ const COVERS: { art: Art; bg: string; fg: string; w: string; x: string; y: strin
   { art: 'bell', bg: '#899184', fg: '#121512', w: '64%', x: '18%', y: '38%', top: true, voice: 'hand' },
   { art: 'web', bg: '#121512', fg: '#B9BFB4', w: '100%', x: '0%', y: '0%', top: false, voice: 'rough' },
   { art: 'flower', bg: '#FAFAF5', fg: '#304B37', w: '84%', x: '8%', y: '0%', top: false, voice: 'crushed' },
+  { art: 'cat', bg: '#C6CBBD', fg: '#121512', w: '82%', x: '9%', y: '24%', top: true, voice: 'rough' },
+  { art: 'devil', bg: '#FAFAF5', fg: '#121512', w: '70%', x: '15%', y: '2%', top: false, voice: 'black-letter' },
+  { art: 'diamonds', bg: '#121512', fg: '#C6CBBD', w: '100%', x: '0%', y: '0%', top: false, voice: 'cut strip' },
+  { art: 'lunar', bg: '#899184', fg: '#121512', w: '80%', x: '10%', y: '22%', top: true, voice: 'college' },
+  { art: 'bloom', bg: '#304B37', fg: '#F0EFE7', w: '86%', x: '7%', y: '0%', top: false, voice: 'hand' },
 ];
 @Component({
   selector: 'app-sleeve',
@@ -134,6 +139,7 @@ export class SleeveComponent {
   readonly title = input('');
   /** A small, quiet thumbnail: only the drawing, always in the same two colours. */
   readonly bare = input(false);
-  protected readonly c = computed(() => COVERS[(this.seed() - 1 + COVERS.length * 100) % COVERS.length]);
+  /** Steps of 4 through the 11 covers, so routines next to each other look different. */
+  protected readonly c = computed(() => COVERS[((this.seed() - 1) * 4 % COVERS.length + COVERS.length) % COVERS.length]);
   protected readonly size = computed(() => (this.title().length > 26 ? 9 : this.title().length > 14 ? 12 : 18));
 }
