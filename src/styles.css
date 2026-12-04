@@ -117,12 +117,25 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .burger { display: none; }
 
 .dock { display: none; }
-.menu { position: fixed; inset: 0; z-index: 70; background: var(--field); color: var(--on-field); padding: 18px var(--gut) 32px; overflow: auto; display: flex; flex-direction: column; }
-.menu ol { list-style: none; margin: 22px 0 auto; padding: 0; }
-.menu li a { display: flex; gap: 14px; align-items: baseline; font-size: clamp(38px, 12.5vw, 72px); padding: 5px 0; }
-.menu li a .note { min-width: 2ch; }
-.menu li a.on { text-decoration: underline; text-decoration-thickness: 5px; text-underline-offset: 6px; }
-.menu .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+/* A side panel in the colours of the theme. */
+.side-menu { position: fixed; inset: 0 0 0 auto; width: min(340px, 86vw); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-left: 2px solid var(--ink); background: var(--ground); color: var(--ink); overflow: auto; }
+.side-menu[open] { animation: slide .22s var(--ease); }
+@keyframes slide { from { translate: 40px 0; opacity: 0; } }
+.menu { min-height: 100%; display: flex; flex-direction: column; padding: 14px 22px max(22px, env(safe-area-inset-bottom)); }
+.menu .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 14px; }
+.menu .top p { margin: 0; display: grid; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
+.menu .shut { flex: none; width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; }
+.menu nav { border-top: 1px solid var(--hair); padding: 8px 0; }
+.menu nav a { display: flex; align-items: center; min-height: 48px; padding-left: 14px; margin-left: -14px; font-size: 19px; font-weight: 500; border-left: 4px solid transparent; }
+.menu nav a.on { font-weight: 800; border-color: var(--ink); }
+.menu nav a:hover, .menu .shut:hover, .menu a.line:hover, .menu button.line:hover { background: var(--sunk); }
+.menu .low { margin-top: auto; }
+.menu .line { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; font-size: 16px; text-align: left; border-top: 1px solid var(--hair); }
+.menu .line[aria-current] { font-weight: 800; }
+.menu .two { display: flex; border: 1px solid var(--edge); }
+.menu .two button { min-height: 36px; padding: 0 14px; font-size: 15px; }
+.menu .two [aria-pressed='true'] { background: var(--ink); color: var(--ground); font-weight: 700; }
+.menu .btn { margin-top: 14px; }
 
 @media (max-width: 1080px) {
   .mast nav, .mast .tools { display: none; }
@@ -146,6 +159,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .back { display: inline-block; padding: 18px 0 0; font: 400 15px var(--type); color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
 .back:hover { color: var(--ink); }
 .back + .head { padding-top: clamp(18px, 2.6vw, 40px); }
+/* The title takes the full width on tablets, so long words like ASSIGNMENTS fit on one line. */
+@media (max-width: 1080px) { .head { grid-template-columns: 1fr; } .head .side { justify-items: start; text-align: left; max-width: none; } .head h1 { font-size: clamp(42px, 12.6vw, 136px); } }
 @media (max-width: 720px) {
   .head { grid-template-columns: 1fr; }
   .head .side { justify-items: start; text-align: left; max-width: none; }
