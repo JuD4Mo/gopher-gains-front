@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
 import type { MuscleGroup } from '../../models/api-response.model';
-import type { CreateExerciseDto } from '../../models/exercise.model';
+import type { CreateExerciseDto, OneRepMax } from '../../models/exercise.model';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, type Art } from '../../shared/components/ui';
 import { apiMessage, capital } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
@@ -22,6 +22,15 @@ import { ToastService } from '../../shared/services/toast.service';
         <div class="form">
           <div class="body read">
             <span class="tag">{{ capital(muscle()) }}</span>
+            <section class="rm" aria-label="Estimated one-rep max">
+              @if (oneRm(); as r) {
+                <p class="note">Your estimated 1RM</p>
+                <p class="num big">{{ r.oneRm }}<small>kg</small></p>
+                <p class="note">From {{ r.weight }} kg × {{ r.repetitions }} on {{ day(r.date) }}. Uses your best set of 1 to 12 reps in the 4 weeks before you last did this exercise.</p>
+              } @else if (rmChecked()) {
+                <p class="note">Your estimated 1RM shows up here after you log a set of 1 to 12 reps.</p>
+              }
+            </section>
             @if (facts(); as f) {
               <dl class="facts">
                 @for (row of f; track row.label) { <div><dt>{{ row.label }}</dt><dd>{{ row.text }}</dd></div> }
@@ -66,6 +75,10 @@ import { ToastService } from '../../shared/services/toast.service';
     .facts dd { margin: 0; font-size: 19px; line-height: 1.4; }
     .facts dd::first-letter { text-transform: uppercase; }
     .h2 { margin-top: 12px; }
+    .rm { border-top: 2px solid var(--ink); padding-top: 10px; max-width: 60ch; }
+    .rm p { margin: 0; }
+    .rm .big { font-size: clamp(56px, 6vw, 92px); line-height: 1.05; }
+    .rm .big small { font-size: .34em; font-weight: 600; padding-left: .15em; }
     @media (max-width: 520px) { .facts div { grid-template-columns: 1fr; gap: 2px; } }
   `,
 })
@@ -89,6 +102,9 @@ export class ExerciseFormPage implements OnInit {
   private editId = 0;
   /** A different drawing for different exercises, so the pages do not all look alike. */
   protected readonly plate = signal<Art>('bell');
+  protected readonly oneRm = signal<OneRepMax | null>(null);
+  protected readonly rmChecked = signal(false);
+  protected day(iso: string): string { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
 
   /** The catalog writes "Target: x. Equipment: y. Also works: z." Shown as rows; any other text stays as it is. */
   protected readonly facts = computed(() => {
@@ -104,6 +120,11 @@ export class ExerciseFormPage implements OnInit {
     this.plate.set(plates[this.editId % plates.length]);
     if (!this.editId) return;
     this.isEdit.set(true);
+    const me = this.auth.me()?.id;
+    if (me && !this.auth.isAdmin()) this.exerciseService.getOneRepMax(this.editId, me).subscribe({
+      next: ({ data }) => { this.oneRm.set(data); this.rmChecked.set(true); },
+      error: () => this.rmChecked.set(true), // no sets yet
+    });
     this.loading.set(true);
     this.exerciseService.getById(this.editId).subscribe({
       next: ({ data }) => {

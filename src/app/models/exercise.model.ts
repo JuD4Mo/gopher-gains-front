@@ -10,6 +10,14 @@ export interface Exercise {
   updatedAt: string;
 }
 
+/** An estimate of the most weight lifted once, from the best recent set. */
+export interface OneRepMax {
+  oneRm: number;
+  weight: number;
+  repetitions: number;
+  date: string;
+}
+
 export interface CreateExerciseDto {
   name: string;
   description: string;

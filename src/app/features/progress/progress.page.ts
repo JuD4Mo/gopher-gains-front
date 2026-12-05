@@ -13,7 +13,7 @@ import { number } from '../../shared/format';
 import { catchError, of, forkJoin } from 'rxjs';
 
 interface WeekBar { label: string; volume: number; pct: number; }
-interface RecordRow { name: string; weight: string; date: string; }
+interface RecordRow { name: string; weight: string; date: string; oneRm: number; }
 
 @Component({
   selector: 'app-progress',
@@ -47,7 +47,7 @@ interface RecordRow { name: string; weight: string; date: string; }
               <h2 class="shout h2">Best sets</h2>
               <div class="tracks">
                 @for (r of records(); track r.name) {
-                  <div class="track"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="val">{{ r.weight }}</span><span class="sub">{{ r.date }}</span></div>
+                  <div class="track"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="rec"><span class="val">{{ r.weight }}</span><span class="sub">1RM {{ r.oneRm }} kg · {{ r.date }}</span></span></div>
                 }
               </div>
             </div>
@@ -57,6 +57,9 @@ interface RecordRow { name: string; weight: string; date: string; }
     </div>
   `,
   styles: `
+    /* The set and its 1RM stack on the right, so the exercise name keeps its room. */
+    .rec { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+    @media (max-width: 620px) { .rec { flex-basis: 100%; align-items: flex-start; } }
     .bars { list-style: none; margin: 0 0 12px; padding: 0; display: flex; gap: clamp(5px, 1vw, 16px); height: clamp(260px, 36vw, 480px); border-bottom: 2px solid var(--ink); margin-bottom: 44px; }
     .bars li { position: relative; flex: 1; max-width: 130px; min-width: 0; display: flex; flex-direction: column; justify-content: end; }
     .bars b { font-stretch: 70%; font-size: clamp(15px, 1.7vw, 23px); padding-bottom: 5px; }
@@ -178,8 +181,10 @@ export class ProgressPage implements OnInit {
       if (!list || list.length === 0) continue;
       let best: ExerciseSet | null = null;
       let best1RM = -1;
+      // Same estimate as the API: Epley and Brzycki averaged, only sets of 1 to 12 reps.
       for (const s of list) {
-        const rm = s.weight * (1 + s.repetitions / 30);
+        if (s.repetitions < 1 || s.repetitions > 12 || s.weight <= 0) continue;
+        const rm = (s.weight * (1 + s.repetitions / 30) + s.weight / (1.0278 - 0.0278 * s.repetitions)) / 2;
         if (rm > best1RM) { best1RM = rm; best = s; }
       }
       if (!best) continue;
@@ -187,12 +192,13 @@ export class ProgressPage implements OnInit {
       rows.push({
         name: ex.name,
         weight: `${best.weight} kg × ${best.repetitions}`,
+        oneRm: Math.round(best1RM * 10) / 10,
         date: date && !isNaN(date.getTime())
           ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
           : '—',
       });
     }
-    this.records.set(rows.sort((a, b) => parseFloat(b.weight) - parseFloat(a.weight)).slice(0, 8));
+    this.records.set(rows.sort((a, b) => b.oneRm - a.oneRm).slice(0, 8));
   }
 
   protected fmt(v: number): string { return v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 10000 ? `${Math.round(v / 1000)}k` : number(v); }

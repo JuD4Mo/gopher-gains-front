@@ -100,6 +100,23 @@ These values end up in the browser, so never put secrets here.
 | `npm start` | Dev server |
 | `npm run build` | Production build |
 | `python3 tools/make-art.py` | Draws the art again |
+| `npm run tauri dev` | Desktop app on top of the dev server |
+| `npm run tauri build` | Desktop installer |
+
+### Desktop app
+
+[Tauri 2](https://v2.tauri.app) wraps the same Angular app in a native window, using the system web view, so the installer is a few MB. The Rust side lives in `src-tauri/`.
+
+You need [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Windows that is the Microsoft C++ Build Tools; WebView2 already comes with Windows 10 and 11.
+
+```bash
+npm run tauri dev     # opens a window on http://localhost:4200, so npm start must be running
+npm run tauri build   # installers end up in src-tauri/target/release/bundle/
+```
+
+The built app serves itself from **http://localhost:4300** (`tauri-plugin-localhost`). Keycloak only sends the login back to http(s) addresses, and Tauri's own `tauri://localhost` is not one on macOS and Linux. So `http://localhost:4300` has to be an allowed origin in the API (`APP_SERVER.CORS_ALLOWED_ORIGINS`) and a redirect URI and web origin of the `gopher-gains-web` client in Keycloak. The realm in the launcher repo already has both. If another program is using port 4300, the app does not open.
+
+The icons in `src-tauri/icons` come from `src-tauri/icon-source.svg`: export it to `icon.png` (1024 px) and run `npm run tauri icon src-tauri/icon.png`.
 
 ## Design
 
