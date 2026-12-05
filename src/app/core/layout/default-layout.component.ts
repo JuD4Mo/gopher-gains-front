@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter, map } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { ThemeService } from '../services/theme.service';
+import { SyncStatusComponent } from '../offline/sync-status.component';
 import { ToastComponent } from '../../shared/components/toast.component';
 
 interface NavItem { label: string; route: string; only?: 'admin' | 'user'; }
@@ -21,7 +22,7 @@ const NAV: NavItem[] = [
 
 @Component({
   selector: 'app-default-layout',
-  imports: [RouterOutlet, RouterLink, ToastComponent],
+  imports: [RouterOutlet, RouterLink, ToastComponent, SyncStatusComponent],
   template: `
     <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
     <header class="mast">
@@ -32,11 +33,13 @@ const NAV: NavItem[] = [
         }
       </nav>
       <div class="tools">
+        <app-sync-status />
         <button type="button" class="tool" (click)="theme.toggle()">{{ theme.theme() === 'dark' ? 'Light' : 'Dark' }}</button>
         <a routerLink="/account" class="tool acct" [attr.aria-current]="active('/account') ? 'page' : null">Account</a>
         <button type="button" class="tool" (click)="auth.logout()">Sign out</button>
         <a routerLink="/sessions/new" class="go">Start workout</a>
       </div>
+      <app-sync-status class="sync-small" />
       <button type="button" class="burger" aria-haspopup="dialog" (click)="openMenu()">Menu</button>
     </header>
 
