@@ -116,6 +116,8 @@ npm run tauri build   # installers end up in src-tauri/target/release/bundle/
 
 The built app serves itself from **http://localhost:4300** (`tauri-plugin-localhost`). Keycloak only sends the login back to http(s) addresses, and Tauri's own `tauri://localhost` is not one on macOS and Linux. So `http://localhost:4300` has to be an allowed origin in the API (`APP_SERVER.CORS_ALLOWED_ORIGINS`) and a redirect URI and web origin of the `gopher-gains-web` client in Keycloak. The realm in the launcher repo already has both. If another program is using port 4300, the app does not open.
 
+**Releases without Rust on your machine.** `.github/workflows/desktop-release.yml` builds the installers for Windows, macOS (Apple silicon and Intel) and Linux on GitHub and attaches them to a draft release. Raise `version` in `src-tauri/tauri.conf.json`, then push a tag (`git tag v0.1.0 && git push origin v0.1.0`), or run it from the Actions tab. The app talks to the servers in the repository variables `NG_APP_API_URL` and `NG_APP_KEYCLOAK_URL`; without them it uses localhost, which only works on a machine that runs the stack. The installers are not signed, so Windows warns before the first run.
+
 The icons in `src-tauri/icons` come from `src-tauri/icon-source.svg`: export it to `icon.png` (1024 px) and run `npm run tauri icon src-tauri/icon.png`.
 
 ## Design
