@@ -23,7 +23,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
   selector: 'app-session-detail',
   imports: [FormsModule, RouterLink, LoadingComponent, ErrorComponent, EmptyComponent, ConfirmDialogComponent, SetEntryComponent],
   template: `
-    <div class="sheet">
+    <div class="sheet" [class.resting]="restLeft() !== null || restOver()">
       <a routerLink="/sessions" class="back">Exit workout</a>
       @if (loading()) { <app-loading /> }
       @else if (!session()) { <app-empty title="Not found" [message]="loadError() ?? 'This session does not exist.'" art="web" /> }
@@ -52,6 +52,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
               </button>
               @if (b.sets.length && open()) { <button type="button" class="link bad" (click)="confirmDeleteExercise(b)" [attr.aria-label]="'Delete all sets of ' + b.name">Delete all</button> }
             </div>
+            @if (open() && !closed().has(b.id)) { @if (lastTime()[b.id]; as lt) { <p class="note last">Last time, {{ lt.date }}: {{ lt.text }}</p> } }
             @if (!closed().has(b.id)) {
               @if (b.sets.length) {
                 <table>
@@ -102,6 +103,14 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
         </section>
       }
     </div>
+    @if (restLeft() !== null) {
+      <div class="rest on-field" role="timer" aria-live="off">
+        <span class="note">Rest</span><span class="num">{{ clock(restLeft()!) }}</span>
+        <button type="button" (click)="restBy(-15)" aria-label="15 seconds less">−15</button><button type="button" (click)="restBy(15)" aria-label="15 seconds more">+15</button><button type="button" class="stop" (click)="restEnd.set(null)">Skip</button>
+      </div>
+    } @else if (restOver()) {
+      <div class="rest on-field over" role="status"><span class="num">Rest over</span><span class="note">Next set when you are ready.</span></div>
+    }
     <app-confirm-dialog />
   `,
   styles: `
@@ -136,8 +145,28 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
     .opts .name { font-size: 20px; } .opts button:hover { background: var(--field); color: var(--on-field); padding: 10px 12px; } .opts button:hover .note, .opts button:hover .muscle { color: var(--on-field-soft); opacity: 1; }
     .end { display: grid; grid-template-columns: 2fr 1.2fr 1fr; gap: 24px 46px; align-items: end; padding-top: 44px; }
     .lab { font-weight: 700; font-size: 15px; }
+    .last { margin: -4px 0 12px; }
+    .rest { position: fixed; z-index: 50; right: 24px; bottom: 24px; display: flex; align-items: center; gap: 6px 12px; padding: 10px 12px 10px 18px; background: var(--field); color: var(--on-field); box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
+    .rest .num { font-size: 34px; min-width: 2.6em; }
+    .rest button { min-width: 48px; min-height: 48px; padding: 0 10px; font-weight: 700; border: 2px solid var(--on-field-soft); }
+    .rest button:hover { background: var(--on-field); color: var(--field); }
+    .rest .stop { border-color: var(--on-field); }
+    /* Room at the end of the page, so the timer never hides the last button. */
+    .sheet.resting { padding-bottom: 96px; }
+    .rest.over { flex-direction: column; align-items: flex-start; gap: 0; padding: 12px 18px; }
+    @media (max-width: 1080px) { .rest { left: 10px; right: 10px; bottom: calc(68px + env(safe-area-inset-bottom)); } .rest .num { margin-right: auto; } }
     @media (max-width: 860px) { .top, .end { grid-template-columns: 1fr; } .clock { justify-items: start; } }
-    @media (max-width: 520px) { .do .link { display: block; margin-left: auto !important; min-height: 44px; } }
+    @media (max-width: 520px) {
+      .do .link { display: block; margin-left: auto !important; min-height: 44px; }
+      /* A short header, so the first exercise shows without scrolling. */
+      .top { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 12px 0 14px; }
+      .top .note { font-size: 13px; }
+      h1, h1.long { font-size: 40px; padding-top: 4px; }
+      .clock { justify-items: end; }
+      .clock .num { font-size: 30px; }
+      .tally { gap: 2px 16px; padding: 8px 0; margin-bottom: 12px; font-size: 13px; }
+      .ex { padding: 6px 0 22px; }
+    }
   `,
 })
 export class SessionDetailPage implements OnInit {
@@ -182,6 +211,26 @@ export class SessionDetailPage implements OnInit {
   protected readonly energy = signal(0);
   protected readonly notes = signal('');
   private readonly now = signal(Date.now());
+  /** Sets of the previous session with each exercise, for "Last time" and the first set of today. */
+  private readonly history = signal<Record<number, ExerciseSet[]>>({});
+  private readonly asked = new Set<number>();
+  protected readonly lastTime = computed(() => {
+    const out: Record<number, { date: string; text: string }> = {};
+    for (const [id, sets] of Object.entries(this.history())) {
+      if (!sets.length) continue;
+      out[+id] = {
+        date: new Date(sets[0].createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        text: sets.map((s) => `${s.weight} kg × ${s.repetitions}`).join(' · '),
+      };
+    }
+    return out;
+  });
+  /** Rest between sets: starts when a set is logged, buzzes when it ends. */
+  protected readonly restEnd = signal<number | null>(null);
+  protected readonly restOver = signal(false);
+  private restSecs = savedRest();
+  protected readonly restLeft = computed(() => { const e = this.restEnd(); return e === null ? null : Math.max(0, Math.ceil((e - this.now()) / 1000)); });
+  protected clock(secs: number): string { return `${Math.floor(secs / 60)}:${pad(secs % 60)}`; }
   private id = 0;
 
   /** Only an open session can change its sets. */
@@ -244,7 +293,7 @@ export class SessionDetailPage implements OnInit {
   ngOnInit() {
     this.id = Number(this.route.snapshot.paramMap.get('id'));
     if (!this.id) { this.loading.set(false); return; }
-    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    const timer = setInterval(() => { this.now.set(Date.now()); this.tickRest(); }, 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
 
     this.exerciseService.getAll({ limit: 5000 }).subscribe({
@@ -274,10 +323,48 @@ export class SessionDetailPage implements OnInit {
         this.extra.set([...new Set(sets.data.map((x) => x.exerciseId))]);
         this.loading.set(false);
         const next = this.nextBlock();
-        if (s.status === 'in_progress' && next) this.startAdd(next.id);
+        if (s.status === 'in_progress') {
+          this.loadHistory(this.blocks().map((b) => b.id));
+          if (next) this.startAdd(next.id);
+        }
       },
       error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
     });
+  }
+
+  /** The previous session's sets of each exercise, asked once per exercise. */
+  private loadHistory(ids: number[]) {
+    const userId = this.session()?.userId;
+    for (const id of ids) {
+      if (!userId || this.asked.has(id)) continue;
+      this.asked.add(id);
+      this.setService.getAll({ userId, exerciseId: id, order: '0', limit: 40 }).pipe(catchError(() => of(null))).subscribe((res) => {
+        const before = (res?.data ?? []).filter((x) => x.wsessionId !== this.id);
+        const lastSession = before[0]?.wsessionId;
+        const sets = before.filter((x) => x.wsessionId === lastSession).sort((a, b) => a.stepNumber - b.stepNumber);
+        this.history.update((h) => ({ ...h, [id]: sets }));
+        // The entry may already be open with zeros: fill it with last time's numbers.
+        if (this.adding() === id && !this.blocks().find((b) => b.id === id)?.sets.length) this.startAdd(id);
+      });
+    }
+  }
+
+  private tickRest() {
+    const left = this.restLeft();
+    if (left === null || left > 0) return;
+    this.restEnd.set(null);
+    this.restOver.set(true);
+    try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
+    setTimeout(() => this.restOver.set(false), 5000);
+  }
+
+  /** Changes this rest and remembers the new length for the next ones. */
+  protected restBy(secs: number) {
+    const end = this.restEnd();
+    if (end === null) return;
+    this.restEnd.set(Math.max(Date.now(), end + secs * 1000));
+    this.restSecs = Math.min(600, Math.max(15, this.restSecs + secs));
+    try { localStorage.setItem('gg_rest', String(this.restSecs)); } catch { /* private mode */ }
   }
 
   private loadSets() {
@@ -298,6 +385,7 @@ export class SessionDetailPage implements OnInit {
   protected choose(ex: Exercise) {
     this.extra.update((x) => [...x, ex.id]);
     this.choosing.set(false);
+    this.loadHistory([ex.id]);
     this.startAdd(ex.id);
   }
 
@@ -315,10 +403,10 @@ export class SessionDetailPage implements OnInit {
     }, { injector: this.injector });
   }
 
-  /** Opens the entry with the numbers of the previous set, so repeating it takes one tap. */
+  /** Opens the entry with the numbers of the previous set (today's, or else last session's first), so repeating it takes one tap. */
   protected startAdd(id: number) {
     this.editing.set(null);
-    const prev = this.blocks().find((b) => b.id === id)?.sets.at(-1);
+    const prev = this.blocks().find((b) => b.id === id)?.sets.at(-1) ?? this.history()[id]?.[0];
     this.addStart.set(prev ? { weight: prev.weight, repetitions: prev.repetitions, rir: prev.rir, toFailure: false, scale: this.effort.last() } : { weight: 0, repetitions: 0, rir: null, toFailure: false, scale: this.effort.last() });
     this.adding.set(id);
   }
@@ -327,7 +415,10 @@ export class SessionDetailPage implements OnInit {
     const exerciseId = this.adding();
     this.busy.set(true); this.error.set(null);
     this.setService.create({ wsessionId: this.id, exerciseId, weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, toFailure: v.toFailure, effortScale: v.scale === 'RPE' ? 'rpe' : 'rir', stepNumber: this.nextStep(exerciseId) }).subscribe({
-      next: (res) => { this.busy.set(false); this.adding.set(0); this.lastLogged.set(exerciseId); this.sets.update((s) => [...s, res.data]); },
+      next: (res) => {
+        this.busy.set(false); this.adding.set(0); this.lastLogged.set(exerciseId); this.sets.update((s) => [...s, res.data]);
+        this.restOver.set(false); this.restEnd.set(Date.now() + this.restSecs * 1000);
+      },
       error: this.fail,
     });
   }
@@ -378,8 +469,12 @@ export class SessionDetailPage implements OnInit {
   protected finish() {
     this.busy.set(true);
     this.sessionService.update(this.id, { status: 'finished', endTime: new Date().toISOString() }).subscribe({
-      next: () => { this.busy.set(false); this.adding.set(0); this.toast.show('Session finished'); this.load(); },
+      next: () => { this.busy.set(false); this.adding.set(0); this.restEnd.set(null); this.toast.show('Session finished'); this.load(); },
       error: this.fail,
     });
   }
+}
+
+function savedRest(): number {
+  try { return Number(localStorage.getItem('gg_rest')) || 120; } catch { return 120; }
 }

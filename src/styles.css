@@ -145,6 +145,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   .dock a.on { box-shadow: inset 0 6px 0 var(--ink); }
   .dock a.mid { background: #304B37; color: #F0EFE7; font-weight: 800; font-stretch: 112%; font-size: 15px; }
   .shell { padding-bottom: 76px; }
+  /* On phones the toast shows at the top: the bottom holds the dock, the form and the rest timer. */
+  .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
 }
 
 /* ───────────── Sheet and page head ───────────── */
@@ -156,7 +158,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .head .side { display: grid; gap: 18px; justify-items: end; max-width: 300px; text-align: right; padding-bottom: .4vw; }
 .head h1 { animation: press .55s var(--ease) both; }
 @keyframes press { from { clip-path: inset(100% 0 0 0); translate: 0 .16em; } to { clip-path: inset(-12% -4% -12% -4%); translate: 0 0; } }
-.back { display: inline-block; padding: 18px 0 0; font: 400 15px var(--type); color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
+.back { display: inline-block; min-height: 44px; padding: 18px 0 0; font: 400 15px var(--type); color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
 .back:hover { color: var(--ink); }
 .back + .head { padding-top: clamp(18px, 2.6vw, 40px); }
 /* The title takes the full width on tablets, so long words like ASSIGNMENTS fit on one line. */

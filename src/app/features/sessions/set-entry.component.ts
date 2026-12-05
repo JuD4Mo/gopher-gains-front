@@ -53,6 +53,16 @@ const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) 
     input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     .end { display: grid; align-content: start; padding-top: 22px; justify-items: center; }
     @media (max-width: 860px) { .entry { grid-template-columns: 1fr; gap: 12px; } .cell { display: grid; grid-template-columns: 108px 1fr; align-items: center; } .cell.eff { display: block; } .end { padding-top: 0; } .bad { order: 0; } }
+    /* Phone: a lower form, so "Log set" fits on screen above the bottom bar. */
+    @media (max-width: 520px) {
+      .entry { gap: 6px; padding: 12px 14px 14px; scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom)); }
+      .cell { grid-template-columns: 84px 1fr; }
+      .cell button { height: 48px; }
+      .cell input.num { font-size: 34px; padding: 2px 0; }
+      .fail { min-height: 52px; }
+      .check { padding-top: 4px; }
+      .end { grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding-top: 4px; }
+    }
   `,
 })
 export class SetEntryComponent {
