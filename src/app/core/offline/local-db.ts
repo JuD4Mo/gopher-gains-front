@@ -1,0 +1,82 @@
+import Dexie, { type Table } from 'dexie';
+import type { SessionStatus } from '../../models/api-response.model';
+
+/**
+ * A session kept on this device. The API's id arrives with the first sync;
+ * until then localId (negative) stands for it in links, and stays valid after.
+ */
+export interface LocalSession {
+  clientId: string;
+  id: number | null;
+  localId: number | null;
+  userId: number;
+  startTime: string;
+  endTime: string | null;
+  status: SessionStatus;
+  observations: string | null;
+  routineId: number | null;
+  updatedAt: string;
+  /** 1: changed here and not sent yet. A number, because IndexedDB cannot index booleans. */
+  dirty: 0 | 1;
+  /** Goes up with every change here, so a sync does not mark a newer edit as sent. */
+  rev: number;
+}
+
+export interface LocalSet {
+  clientId: string;
+  id: number | null;
+  localId: number | null;
+  sessionClientId: string;
+  exerciseId: number;
+  stepNumber: number;
+  weight: number;
+  repetitions: number;
+  rir: number;
+  toFailure: boolean;
+  effortScale: 'rir' | 'rpe';
+  createdAt: string;
+  updatedAt: string;
+  dirty: 0 | 1;
+  rev: number;
+}
+
+/** Something deleted here, to delete in the cloud on the next sync. */
+export interface Deletion {
+  clientId: string;
+  kind: 'session' | 'set';
+}
+
+/** The last answer of an API read, to show it without internet. */
+export interface CachedResponse {
+  url: string;
+  body: unknown;
+  at: number;
+}
+
+export interface Meta {
+  key: string;
+  value: unknown;
+}
+
+/** One database per person, so two people on one device never mix data. */
+export class LocalDb extends Dexie {
+  sessions!: Table<LocalSession, string>;
+  sets!: Table<LocalSet, string>;
+  deletes!: Table<Deletion, string>;
+  cache!: Table<CachedResponse, string>;
+  meta!: Table<Meta, string>;
+
+  constructor(userId: number) {
+    super(`gopher-gains-${userId}`);
+    this.version(1).stores({
+      sessions: '&clientId, id, localId, dirty',
+      sets: '&clientId, id, localId, sessionClientId, exerciseId, dirty',
+      deletes: '&clientId',
+      cache: '&url',
+      meta: '&key',
+    });
+  }
+}
+
+/** Negative, so it never collides with an id from the API. */
+export const newLocalId = (): number => -(Date.now() * 1000 + Math.floor(Math.random() * 1000));

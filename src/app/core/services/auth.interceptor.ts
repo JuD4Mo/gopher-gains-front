@@ -11,7 +11,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return from(auth.token()).pipe(
     switchMap((token) => next(token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req)),
     catchError((err) => {
-      if (err instanceof HttpErrorResponse && err.status === 401) auth.expire();
+      if (err instanceof HttpErrorResponse && err.status === 401 && !auth.offline()) auth.expire();
       return throwError(() => err);
     }),
   );

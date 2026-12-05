@@ -9,6 +9,9 @@ export interface WorkoutSession {
   observations: string | null;
   /** The routine this session follows, if any. */
   routineId: number | null;
+  /** Made up by the device that created it, so it can sync before it has an id. */
+  clientId?: string;
+  updatedAt?: string;
 }
 
 export interface CreateWorkoutSessionDto {

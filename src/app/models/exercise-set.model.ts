@@ -11,6 +11,8 @@ export interface ExerciseSet {
   /** How the effort was written. rir holds the value either way: RPE = 10 - RIR. */
   effortScale: 'rir' | 'rpe';
   createdAt: string;
+  clientId?: string;
+  updatedAt?: string;
 }
 
 export interface CreateExerciseSetDto {

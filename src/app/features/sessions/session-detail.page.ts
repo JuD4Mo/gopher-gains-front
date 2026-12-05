@@ -1,8 +1,10 @@
-import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, concatMap, forkJoin, from, last, of } from 'rxjs';
 import { EffortService, convert, scaleOf } from '../../core/services/effort.service';
+import { SyncService } from '../../core/offline/sync.service';
 import { ExerciseSetService } from '../../services/exercise-set.service';
 import { ExerciseService } from '../../services/exercise.service';
 import { RoutineExerciseService } from '../../services/routine-exercise.service';
@@ -182,6 +184,8 @@ export class SessionDetailPage implements OnInit {
   protected readonly convert = convert;
   protected readonly scaleOf = scaleOf;
   private readonly toast = inject(ToastService);
+  private readonly syncs = inject(SyncService);
+  private readonly location = inject(Location);
   private readonly dialog = viewChild.required(ConfirmDialogComponent);
 
   protected readonly pad = pad;
@@ -289,6 +293,21 @@ export class SessionDetailPage implements OnInit {
     const secs = Math.max(0, Math.floor((end - new Date(s.startTime).getTime()) / 1000));
     return `${pad(Math.floor(secs / 3600))}:${pad(Math.floor((secs % 3600) / 60))}:${pad(secs % 60)}`;
   });
+
+  constructor() {
+    // A session made without internet has a local id (negative) until it syncs.
+    // Then the address takes the real one, so links and reloads keep working.
+    effect(() => {
+      this.syncs.version();
+      untracked(() => {
+        if (this.id >= 0) return;
+        this.sessionService.getById(this.id).subscribe({
+          next: (res) => { if (res.data.id > 0) { this.id = res.data.id; this.session.set(res.data); this.location.replaceState(`/sessions/${res.data.id}`); } },
+          error: () => undefined,
+        });
+      });
+    });
+  }
 
   ngOnInit() {
     this.id = Number(this.route.snapshot.paramMap.get('id'));

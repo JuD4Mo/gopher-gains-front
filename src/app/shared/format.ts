@@ -3,7 +3,7 @@ import type { ApiError } from '../models/api-response.model';
 
 /** The clearest text the API gives for an error. */
 export function apiMessage(err: HttpErrorResponse, fallback = 'Something went wrong. Try again.'): string {
-  if (err.status === 0) return 'The API is not responding. Check that the backend is running.';
+  if (err.status === 0) return navigator.onLine ? 'The API is not responding. Check that the backend is running.' : 'No internet. This part needs a connection; your workouts still save on this device.';
   const body = err.error as Partial<ApiError> | null;
   const field = body?.errors?.[0];
   if (field?.error) return `${field.field}: ${field.error}`;
