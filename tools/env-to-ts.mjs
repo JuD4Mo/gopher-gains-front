@@ -32,7 +32,9 @@ function hasValue(obj) {
 
 const envVars = parseEnv(envPath);
 const exampleVars = parseEnv(envExamplePath);
-const vars = hasValue(envVars) ? envVars : exampleVars;
+// Variables set in the environment win over the files, so CI can build for another server.
+const fromProcess = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => k.startsWith('NG_APP_') && v));
+const vars = { ...(hasValue(envVars) ? envVars : exampleVars), ...fromProcess };
 
 const apiUrl = vars.NG_APP_API_URL || 'http://localhost:8080/api/v1';
 const keycloakUrl = vars.NG_APP_KEYCLOAK_URL || 'http://localhost:8081';
