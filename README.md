@@ -68,7 +68,17 @@ A training log that looks like a hardcore flyer. No badges, no streak emails, no
 | Manage default routines | | ✓ |
 | Manage members and assign routines | | ✓ |
 
-Sign up, email verification and password recovery run on Keycloak. Access tokens stay in memory and are sent only to the API.
+Sign up, email verification and password recovery run on Keycloak. Tokens are sent only to the API.
+
+### Without internet
+
+A member can train without a connection: start and finish sessions, and log, edit and delete sets. Routines, exercises and progress still show, from what the app read last time; routines change only online.
+
+- The member's sessions and sets live on the device (IndexedDB, with [Dexie](https://dexie.org)), one database per person. Every change is saved there first and sent to the API's `/sync` endpoints in the background: on start, when the connection comes back, after each change and every minute. The top bar says where things stand: *Synced*, *Offline · 3 to sync*.
+- Other reads are kept on the device too, and the app prepares the exercises and routines a workout needs right after sign in.
+- Sign in needs internet the first time. The app asks Keycloak for `offline_access`, so the session lasts while the app is used at least every 30 days. The tokens are kept in `localStorage`: anyone who can run code in the page, or who has the unlocked device, can use them. *Sign out* removes them and the local copy, unless some changes were never sent.
+- In builds, a service worker keeps the app's files, so the web version opens without internet and can be installed (`manifest.webmanifest`).
+- Admins work online only, as before.
 
 ## Run it
 
@@ -152,6 +162,7 @@ public/art/            drawings and logo
 docs/screenshots/      images of this README
 src/app/
   core/                session, guards, theme and layout
+  core/offline/        local database, sync and offline reads
   features/            one folder per page
   models/              API types
   services/            API calls

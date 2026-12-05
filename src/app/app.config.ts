@@ -1,7 +1,9 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideServiceWorker } from '@angular/service-worker';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
+import { cacheInterceptor } from './core/offline/cache.interceptor';
 import { authInterceptor } from './core/services/auth.interceptor';
 import { AuthService } from './core/services/auth.service';
 import { routes } from './app.routes';
@@ -10,7 +12,10 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    // The cache goes first: without internet it answers before a token is asked for.
+    provideHttpClient(withInterceptors([cacheInterceptor, authInterceptor])),
     provideAppInitializer(() => inject(AuthService).init()),
+    // Keeps the app's files, so it opens without internet. Only in builds, not in ng serve.
+    provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:30000' }),
   ],
 };
