@@ -76,9 +76,19 @@ A member can train without a connection: start and finish sessions, and log, edi
 
 - The member's sessions and sets live on the device (IndexedDB, with [Dexie](https://dexie.org)), one database per person. Every change is saved there first and sent to the API's `/sync` endpoints in the background: on start, when the connection comes back, after each change and every minute. The top bar says where things stand: *Synced*, *Offline · 3 to sync*.
 - Other reads are kept on the device too, and the app prepares the exercises and routines a workout needs right after sign in.
-- Sign in needs internet the first time. The app asks Keycloak for `offline_access`, so the session lasts while the app is used at least every 30 days. The tokens are kept in `localStorage`: anyone who can run code in the page, or who has the unlocked device, can use them. *Sign out* removes them and the local copy, unless some changes were never sent.
+- Signing in needs internet the first time; using the app without an account does not (below). The app asks Keycloak for `offline_access`, so the session lasts while the app is used at least every 30 days. The tokens are kept in `localStorage`: anyone who can run code in the page, or who has the unlocked device, can use them. *Sign out* removes them and the local copy, unless some changes were never sent.
 - In builds, a service worker keeps the app's files, so the web version opens without internet and can be installed (`manifest.webmanifest`).
 - Admins work online only, as before.
+
+### Without an account
+
+*Start without an account* on the home page opens the app straight away, with no server at all: the phone app works this way from its first start.
+
+- Sessions, sets and routines live in the device database `gopher-gains-guest`. The app never calls Keycloak or the API in this mode, and the top bar says *Only on this device*.
+- The exercise catalog ships inside the app ([`core/offline/catalog.ts`](src/app/core/offline/catalog.ts), loaded only in this mode). Write it again from the database with `sh tools/make-catalog.sh` after the exercises change.
+- Signing in or creating an account (from *Account*) moves everything to the account: the routines are created on the API, and the sessions and sets are sent by the sync like any offline change. Exercises are matched by name, so a server that numbers them differently still works; sets of an exercise the server does not have are left out.
+- *Erase my data* on the account page deletes it and goes back to the start.
+- Keycloak now starts only when someone signs in, or comes back from signing in, or has a saved session. Before, it started on every visit and could hold a phone without a server on a blank screen.
 
 ## Run it
 
@@ -110,8 +120,10 @@ These values end up in the browser, so never put secrets here.
 | `npm start` | Dev server |
 | `npm run build` | Production build |
 | `python3 tools/make-art.py` | Draws the art again |
+| `sh tools/make-catalog.sh` | Writes the exercise catalog for the app without an account, from the compose database |
 | `npm run tauri dev` | Desktop app on top of the dev server |
 | `npm run tauri build` | Desktop installer |
+| `npm run tauri android build -- --apk` | Android app (needs the Android SDK and NDK, `ANDROID_HOME` and `NDK_HOME`); the project is in `src-tauri/gen/android` |
 
 ### Desktop app
 
@@ -162,11 +174,11 @@ public/art/            drawings and logo
 docs/screenshots/      images of this README
 src/app/
   core/                session, guards, theme and layout
-  core/offline/        local database, sync and offline reads
+  core/offline/        local database, sync, offline reads and the app without an account
   features/            one folder per page
   models/              API types
   services/            API calls
   shared/              components, dates and numbers
 src/styles.css         colors, type and base styles
-tools/                 environment and art scripts
+tools/                 environment, art and catalog scripts
 ```
