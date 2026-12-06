@@ -96,7 +96,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 [data-theme='dark'] .void .plate.sticker, [data-theme='dark'] .form .plate.sticker, .on-field .plate.sticker { background: var(--sticker) center / contain no-repeat !important; -webkit-mask: none; mask: none; }
 
 /* ───────────── Masthead ───────────── */
-.mast { display: flex; align-items: stretch; gap: 0; padding: 0 var(--gut); min-height: 62px; border-bottom: 2px solid var(--ink); position: sticky; top: 0; z-index: 40; background: var(--ground); }
+.mast { display: flex; align-items: stretch; gap: 0; padding: env(safe-area-inset-top) max(var(--gut), env(safe-area-inset-right)) 0 max(var(--gut), env(safe-area-inset-left)); min-height: 62px; border-bottom: 2px solid var(--ink); position: sticky; top: 0; z-index: 40; background: var(--ground); }
 .mark { display: flex; align-items: center; padding: 6px 26px 6px 0; }
 .mark i { display: block; height: 48px; aspect-ratio: 1.61; background: var(--ink); -webkit-mask: url(/art/mark.svg) center / contain no-repeat; mask: url(/art/mark.svg) center / contain no-repeat; transition: rotate .2s var(--ease); }
 .mark:hover i { rotate: -5deg; }
