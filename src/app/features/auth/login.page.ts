@@ -27,7 +27,7 @@ import { ErrorComponent, PlateComponent } from '../../shared/components/ui';
   `,
   styles: `
     .door { min-height: 100dvh; display: grid; grid-template-columns: 7fr 5fr; }
-    .left { position: relative; isolation: isolate; overflow: hidden; background: var(--field); color: var(--on-field); padding: 22px var(--gut) 3vw; display: flex; flex-direction: column; justify-content: space-between; align-items: start; }
+    .left { position: relative; isolation: isolate; overflow: hidden; background: var(--field); color: var(--on-field); padding: calc(22px + env(safe-area-inset-top)) var(--gut) 3vw; display: flex; flex-direction: column; justify-content: space-between; align-items: start; }
     .left .plate { position: absolute; z-index: -1; width: min(80%, 80vh); right: 1%; top: 1%; background: #F0EFE7; }
     h1 { font-size: clamp(90px, 15vw, 250px); margin-left: -.02em; line-height: .8; rotate: -5deg; transform-origin: left bottom; -webkit-text-stroke: .075em #121512; paint-order: stroke fill; text-shadow: .03em .04em 0 #121512, .06em .08em 0 #121512; }
     .right { display: flex; flex-direction: column; justify-content: center; align-items: start; gap: 30px; padding: 40px var(--gut); }
