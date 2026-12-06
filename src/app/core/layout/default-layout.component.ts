@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -6,6 +6,8 @@ import { AuthService } from '../services/auth.service';
 import { ThemeService } from '../services/theme.service';
 import { SyncStatusComponent } from '../offline/sync-status.component';
 import { ToastComponent } from '../../shared/components/toast.component';
+import { ToastService } from '../../shared/services/toast.service';
+import { GuestAdopt } from '../offline/guest-adopt';
 
 interface NavItem { label: string; route: string; only?: 'admin' | 'user'; }
 
@@ -36,7 +38,8 @@ const NAV: NavItem[] = [
         <app-sync-status />
         <button type="button" class="tool" (click)="theme.toggle()">{{ theme.theme() === 'dark' ? 'Light' : 'Dark' }}</button>
         <a routerLink="/account" class="tool acct" [attr.aria-current]="active('/account') ? 'page' : null">Account</a>
-        <button type="button" class="tool" (click)="auth.logout()">Sign out</button>
+        @if (auth.guest()) { <a routerLink="/account" class="tool">Sign in</a> }
+        @else { <button type="button" class="tool" (click)="auth.logout()">Sign out</button> }
         <a routerLink="/sessions/new" class="go">Start workout</a>
       </div>
       <app-sync-status class="sync-small" />
@@ -47,7 +50,7 @@ const NAV: NavItem[] = [
       @if (open()) {
         <div class="menu">
           <div class="top">
-            <p><b>{{ auth.me()?.name ?? '' }} {{ auth.me()?.lastName ?? '' }}</b><span class="note">{{ auth.isAdmin() ? 'Administrator' : 'Member' }}</span></p>
+            <p><b>{{ auth.me()?.name ?? '' }} {{ auth.me()?.lastName ?? '' }}</b><span class="note">{{ auth.guest() ? 'Without an account' : auth.isAdmin() ? 'Administrator' : 'Member' }}</span></p>
             <button type="button" class="shut" aria-label="Close menu" (click)="closeMenu()"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2" /></svg></button>
           </div>
           <nav aria-label="Menu">
@@ -62,7 +65,8 @@ const NAV: NavItem[] = [
                 <button type="button" [attr.aria-pressed]="theme.theme() === 'dark'" (click)="theme.theme() === 'light' && theme.toggle()">Dark</button>
               </span></div>
             <a class="line" routerLink="/account" [attr.aria-current]="active('/account') ? 'page' : null" (click)="closeMenu()">Account</a>
-            <button type="button" class="line" (click)="auth.logout()">Sign out</button>
+            @if (auth.guest()) { <a class="line" routerLink="/account" (click)="closeMenu()">Sign in</a> }
+            @else { <button type="button" class="line" (click)="auth.logout()">Sign out</button> }
             <a routerLink="/sessions/new" class="btn wide" (click)="closeMenu()">Start workout</a>
           </div>
         </div>
@@ -87,6 +91,19 @@ export class DefaultLayoutComponent {
   protected readonly theme = inject(ThemeService);
   private readonly menu = viewChild.required<ElementRef<HTMLDialogElement>>('menu');
   protected readonly open = signal(false);
+
+  constructor() {
+    // Right after signing in: say what moved from this device to the account.
+    const adopt = inject(GuestAdopt);
+    const toast = inject(ToastService);
+    effect(() => {
+      const a = adopt.adopted();
+      if (!a) return;
+      const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
+      toast.show(`Moved ${n(a.sessions, 'session')} and ${n(a.routines, 'routine')} to your account`);
+      adopt.adopted.set(null);
+    });
+  }
 
   private readonly url = toSignal(
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => this.router.url)),
