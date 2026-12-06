@@ -3,16 +3,14 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { ApiResponse, SessionStatus } from '../../models/api-response.model';
-import { ExerciseService } from '../../services/exercise.service';
-import { RoutineExerciseService } from '../../services/routine-exercise.service';
-import { RoutineService } from '../../services/routine.service';
 import { LocalDb, type LocalSession, type LocalSet } from './local-db';
 
 interface PulledSession { id: number; clientId: string; userId: number; startTime: string; endTime: string | null; status: SessionStatus; observations: string | null; routineId: number | null; updatedAt: string; }
 interface PulledSet { id: number; clientId: string; sessionClientId: string; exerciseId: number; stepNumber: number; weight: number; repetitions: number; rir: number; toFailure: boolean; effortScale: 'rir' | 'rpe'; createdAt: string; updatedAt: string; }
 interface Pull { sessions: PulledSession[]; sets: PulledSet[]; deletes: { kind: 'session' | 'set'; clientId: string }[]; cursor: number; }
 
-export type SyncState = 'off' | 'saved' | 'syncing' | 'offline' | 'error';
+/** guest: without an account, the data stays on this device and nothing syncs. */
+export type SyncState = 'off' | 'guest' | 'saved' | 'syncing' | 'offline' | 'error';
 
 /**
  * Keeps the person's sessions and sets on the device and in step with the API.
@@ -24,9 +22,6 @@ export type SyncState = 'off' | 'saved' | 'syncing' | 'offline' | 'error';
 export class SyncService {
   private readonly http = inject(HttpClient);
   private readonly api = environment.apiUrl;
-  private readonly exercises = inject(ExerciseService);
-  private readonly routines = inject(RoutineService);
-  private readonly routineExercises = inject(RoutineExerciseService);
 
   readonly state = signal<SyncState>('off');
   /** Changes on this device that the cloud does not have yet. */
@@ -35,7 +30,7 @@ export class SyncService {
   readonly version = signal(0);
 
   private db: LocalDb | null = null;
-  private userId = 0;
+  private owner: number | 'guest' | 0 = 0;
   private ready: Promise<void> = Promise.resolve();
   private running: Promise<void> | null = null;
   private again = false;
@@ -52,11 +47,22 @@ export class SyncService {
   /** The open database, or null when nobody who syncs is signed in. */
   get database(): LocalDb | null { return this.db; }
 
+  /** Opens the data of someone without an account. It never syncs; signing in moves it to the account. */
+  openGuest(): Promise<void> {
+    if (this.db && this.owner === 'guest') return this.ready;
+    this.close();
+    this.owner = 'guest';
+    this.db = new LocalDb('guest');
+    this.state.set('guest');
+    this.ready = this.db.open().then(() => undefined);
+    return this.ready;
+  }
+
   /** Opens the person's data. The first time, waits for the first pull so pages have something to show. */
   open(userId: number): Promise<void> {
-    if (this.db && this.userId === userId) return this.ready;
+    if (this.db && this.owner === userId) return this.ready;
     this.close();
-    this.userId = userId;
+    this.owner = userId;
     this.db = new LocalDb(userId);
     addEventListener('online', this.onOnline);
     addEventListener('offline', this.onOffline);
@@ -84,22 +90,32 @@ export class SyncService {
   /**
    * Reads what a workout needs, so the cache has it before the connection goes:
    * the exercises, the routines and the exercises of each routine. Same
-   * requests as the pages, so the cache keys match.
+   * addresses as the pages' services ask for, so the cache keys match. Not
+   * through those services: they depend on this one.
    */
   private async prepare(): Promise<void> {
     if (!navigator.onLine) return;
+    const get = <T>(path: string, limit?: number) =>
+      firstValueFrom(this.http.get<ApiResponse<T>>(`${this.api}${path}`, limit ? { params: { limit } } : {}));
     try {
-      await firstValueFrom(this.exercises.getAll({ limit: 5000 }));
-      await firstValueFrom(this.routines.getAll({ limit: 20 }));
-      const all = await firstValueFrom(this.routines.getAll({ limit: 1000 }));
-      for (const r of all.data) await firstValueFrom(this.routineExercises.getByRoutine(r.id));
+      await get('/exercise/getAll', 5000);
+      await get('/routine/getAll', 20);
+      const all = await get<{ id: number }[]>('/routine/getAll', 1000);
+      for (const r of all.data) await get(`/routine-exercises/byRoutine/${r.id}`);
     } catch { /* the next start tries again */ }
+  }
+
+  /** Forgets everything made without an account on this device. */
+  async eraseGuest(): Promise<void> {
+    if (this.owner === 'guest') this.close();
+    await LocalDb.delete(LocalDb.nameFor('guest'));
   }
 
   /** Signing out: the data stays only if some of it was never sent. */
   async signOut(): Promise<void> {
     const db = this.db;
     if (!db) return;
+    if (this.owner === 'guest') { this.close(); return; }
     await this.sync().catch(() => undefined);
     const left = await this.countIn(db);
     this.close();
@@ -114,7 +130,7 @@ export class SyncService {
     clearTimeout(this.soon);
     this.db?.close();
     this.db = null;
-    this.userId = 0;
+    this.owner = 0;
     this.state.set('off');
     this.pending.set(0);
   }
@@ -122,13 +138,14 @@ export class SyncService {
   /** After a change: one sync shortly, even if several changes come together. */
   later(): void {
     void this.count();
+    if (this.owner === 'guest') return;
     clearTimeout(this.soon);
     this.soon = setTimeout(() => void this.sync(), 400);
   }
 
   /** One sync at a time; a call during one runs another right after. */
   sync(): Promise<void> {
-    if (!this.db) return Promise.resolve();
+    if (!this.db || this.owner === 'guest') return Promise.resolve();
     if (this.running) { this.again = true; return this.running; }
     this.running = this.run(this.db).finally(() => {
       this.running = null;

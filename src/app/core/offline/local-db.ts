@@ -1,5 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { SessionStatus } from '../../models/api-response.model';
+import type { Routine } from '../../models/routine.model';
+import type { RoutineExercise } from '../../models/routine-exercise.model';
 
 /**
  * A session kept on this device. The API's id arrives with the first sync;
@@ -58,16 +60,22 @@ export interface Meta {
   value: unknown;
 }
 
-/** One database per person, so two people on one device never mix data. */
+/**
+ * One database per person, so two people on one device never mix data.
+ * 'guest' is the one used without an account; only it keeps routines here,
+ * with negative ids. A signed in member's routines stay on the API.
+ */
 export class LocalDb extends Dexie {
   sessions!: Table<LocalSession, string>;
   sets!: Table<LocalSet, string>;
   deletes!: Table<Deletion, string>;
   cache!: Table<CachedResponse, string>;
   meta!: Table<Meta, string>;
+  routines!: Table<Routine, number>;
+  moves!: Table<RoutineExercise, [number, number]>;
 
-  constructor(userId: number) {
-    super(`gopher-gains-${userId}`);
+  constructor(owner: number | 'guest') {
+    super(LocalDb.nameFor(owner));
     this.version(1).stores({
       sessions: '&clientId, id, localId, dirty',
       sets: '&clientId, id, localId, sessionClientId, exerciseId, dirty',
@@ -75,7 +83,13 @@ export class LocalDb extends Dexie {
       cache: '&url',
       meta: '&key',
     });
+    this.version(2).stores({
+      routines: '&id',
+      moves: '&[routineId+exerciseId], routineId',
+    });
   }
+
+  static nameFor(owner: number | 'guest'): string { return `gopher-gains-${owner}`; }
 }
 
 /** Negative, so it never collides with an id from the API. */

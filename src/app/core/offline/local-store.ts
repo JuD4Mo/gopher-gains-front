@@ -13,7 +13,7 @@ const problem = (status: number, message: string) => new HttpErrorResponse({ sta
 const notFound = (what: string) => problem(404, `${what} not found`);
 const locked = () => problem(409, 'This session is finished, so its sets cannot change.');
 
-function page<T>(rows: T[], limit?: number, pageNo?: number): ApiResponse<T[]> {
+export function page<T>(rows: T[], limit?: number, pageNo?: number): ApiResponse<T[]> {
   const perPage = limit && limit > 0 ? limit : PAGE;
   const pageCount = Math.ceil(rows.length / perPage);
   const p = Math.max(1, Math.min(pageNo ?? 1, pageCount || 1));
