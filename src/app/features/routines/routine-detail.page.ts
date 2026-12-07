@@ -12,7 +12,7 @@ import type { Routine } from '../../models/routine.model';
 import { canEditRoutine } from './can-edit';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent, SleeveComponent } from '../../shared/components/ui';
-import { apiMessage, capital, pad } from '../../shared/format';
+import { apiMessage, capital, findable, pad } from '../../shared/format';
 import { TPipe, t, plural } from '../../core/i18n/i18n';
 
 @Component({
@@ -60,6 +60,7 @@ import { TPipe, t, plural } from '../../core/i18n/i18n';
                       @for (ex of shown(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> }
                       @empty { <p class="note">{{ 'Try another name.' | t }}</p> }
                     </div>
+                    <a class="link make" routerLink="/exercises/new" [queryParams]="{ name: query().trim() || null, back: here }">{{ 'Not in the list? Make it' | t }}</a>
                   }
                 </div>
                 <div><label class="fld"><span>{{ 'Step' | t }}</span><input class="in" type="number" min="1" [(ngModel)]="newStep" name="step" aria-describedby="step-note" /></label>
@@ -85,6 +86,7 @@ import { TPipe, t, plural } from '../../core/i18n/i18n';
     .opts button, .chosen { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; min-height: 52px; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--hair); text-align: left; }
     .opts button:hover { background: var(--field); color: var(--on-field); padding-left: 10px; } .opts button:hover .note, .opts button:hover .muscle { color: var(--on-field-soft); opacity: 1; }
     .opts :focus-visible { outline-offset: -3px; }
+    .make { display: inline-block; margin-top: 10px; }
     .opts .name, .chosen .name { font-size: 19px; } .chosen .name { flex: 1; }
     #step-note { margin: 8px 0 0; }
     @media (max-width: 620px) { .add { grid-template-columns: minmax(0, 1fr); } }
@@ -125,13 +127,14 @@ export class RoutineDetailPage implements OnInit {
   /** Every word must appear, in any order: "press bench" finds "Barbell bench press". */
   protected readonly plural = plural;
   protected readonly found = computed(() => {
-    const words = this.query().toLowerCase().split(/\s+/).filter(Boolean);
-    return this.free().filter((e) => words.every((w) => e.name.toLowerCase().includes(w) || e.muscleGroup.includes(w) || capital(e.muscleGroup).toLowerCase().includes(w)));
+    return this.free().filter((e) => findable(e, this.query()));
   });
   protected readonly shown = computed(() => this.found().slice(0, this.max));
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly changeButton = viewChild<ElementRef<HTMLButtonElement>>('change');
   private id = 0;
+  /** Where the exercise form comes back to after making a missing exercise. */
+  protected get here(): string { return `/routines/${this.id}`; }
 
   ngOnInit() {
     this.id = Number(this.route.snapshot.paramMap.get('id'));

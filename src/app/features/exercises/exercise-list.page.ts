@@ -18,7 +18,7 @@ import { TPipe, plural } from '../../core/i18n/i18n';
   template: `
     <div class="sheet">
       <app-page-head title="Exercises" art="bars" [note]="plural(total(), '{n} movement.', '{n} movements.') + ' ' + ('The weight is your last set.' | t)">
-        @if (auth.isAdmin()) { <a routerLink="/exercises/new" class="btn">{{ 'New exercise' | t }}</a> }
+        <a routerLink="/exercises/new" class="btn">{{ 'New exercise' | t }}</a>
       </app-page-head>
       <div class="bar">
         <app-find [query]="name()" placeholder="Search exercises" (queryChange)="onSearch($event)" />
@@ -27,15 +27,16 @@ import { TPipe, plural } from '../../core/i18n/i18n';
       @if (loading()) { <app-loading /> }
       @else if (error()) { <app-error [message]="error()" /> }
       @else if (exercises().length === 0) {
-        @if (name() || muscle() !== 'All') { <app-empty title="No match" message="Try another name or muscle group." art="web" /> }
-        @else { <app-empty title="No exercises" [message]="auth.isAdmin() ? 'Add the first movement to build the list.' : 'An administrator has not added any yet.'">@if (auth.isAdmin()) { <a routerLink="/exercises/new" class="btn">{{ 'New exercise' | t }}</a> }</app-empty> }
+        @if (muscle() === 'Yours' && !name()) { <app-empty title="None of your own yet" message="When the one you do is not in the list, make it: only you will see it." art="web"><a routerLink="/exercises/new" class="btn">{{ 'New exercise' | t }}</a></app-empty> }
+        @else if (name() || muscle() !== 'All') { <app-empty title="No match" message="Try another name or muscle group. If it is not in the app, make it." art="web"><a routerLink="/exercises/new" [queryParams]="{ name: name() || null }" class="btn">{{ 'New exercise' | t }}</a></app-empty> }
+        @else { <app-empty title="No exercises" message="Add the first movement to build the list."><a routerLink="/exercises/new" class="btn">{{ 'New exercise' | t }}</a></app-empty> }
       } @else {
         <div class="tracks">
           @for (ex of exercises(); track ex.id) {
             <a class="track" [routerLink]="['/exercises', ex.id]">
-              <span class="no">{{ pad(ex.id, 3) }}</span>
+              <span class="no">{{ ex.ownerId != null ? '·' : pad(ex.id, 3) }}</span>
               <span class="ttl name">{{ ex.name }}</span>
-              <span class="sub">{{ capital(ex.muscleGroup) }}</span>
+              <span class="sub">{{ capital(ex.muscleGroup) }}@if (ex.ownerId != null) { · {{ 'Your own' | t }} }</span>
               <span class="dots"></span>
               <span class="val">{{ lastWeight()[ex.id] !== undefined ? lastWeight()[ex.id] + ' kg' : ('Not logged' | t) }}</span>
             </a>
@@ -55,7 +56,8 @@ export class ExerciseListPage implements OnInit {
   protected readonly pad = pad;
   protected readonly capital = capital;
   protected readonly plural = plural;
-  protected readonly muscles = ['All', 'Chest', 'Back', 'Legs', 'Arms', 'Delts', 'Abs'];
+  /** "Yours" is not a muscle: it shows only the exercises the person made. */
+  protected readonly muscles = ['All', 'Chest', 'Back', 'Legs', 'Arms', 'Delts', 'Abs', ...(this.auth.isAdmin() ? [] : ['Yours'])];
   protected readonly exercises = signal<Exercise[]>([]);
   protected readonly lastWeight = signal<Record<number, number>>({});
   protected readonly loading = signal(true);
@@ -74,7 +76,8 @@ export class ExerciseListPage implements OnInit {
     this.error.set(null);
     this.exerciseService.getAll({
       name: this.name() || undefined,
-      muscleGroup: this.muscle() === 'All' ? undefined : this.muscle().toLowerCase(),
+      muscleGroup: this.muscle() === 'All' || this.muscle() === 'Yours' ? undefined : this.muscle().toLowerCase(),
+      mine: this.muscle() === 'Yours' || undefined,
       page: this.page,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {

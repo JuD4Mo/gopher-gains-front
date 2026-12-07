@@ -1,3 +1,4 @@
+import type { Exercise } from '../../models/exercise.model';
 import Dexie, { type Table } from 'dexie';
 import type { SessionStatus } from '../../models/api-response.model';
 import type { Routine } from '../../models/routine.model';
@@ -62,8 +63,9 @@ export interface Meta {
 
 /**
  * One database per person, so two people on one device never mix data.
- * 'guest' is the one used without an account; only it keeps routines here,
- * with negative ids. A signed in member's routines stay on the API.
+ * 'guest' is the one used without an account; only it keeps routines and
+ * the person's own exercises here, with negative ids. A signed in member's
+ * stay on the API.
  */
 export class LocalDb extends Dexie {
   sessions!: Table<LocalSession, string>;
@@ -73,6 +75,7 @@ export class LocalDb extends Dexie {
   meta!: Table<Meta, string>;
   routines!: Table<Routine, number>;
   moves!: Table<RoutineExercise, [number, number]>;
+  exercises!: Table<Exercise, number>;
 
   constructor(owner: number | 'guest') {
     super(LocalDb.nameFor(owner));
@@ -86,6 +89,9 @@ export class LocalDb extends Dexie {
     this.version(2).stores({
       routines: '&id',
       moves: '&[routineId+exerciseId], routineId',
+    });
+    this.version(3).stores({
+      exercises: '&id',
     });
   }
 

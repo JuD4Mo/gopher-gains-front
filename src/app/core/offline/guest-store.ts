@@ -1,22 +1,34 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import type { ApiResponse, MuscleGroup, RoutineType } from '../../models/api-response.model';
-import type { Exercise, OneRepMax } from '../../models/exercise.model';
+import type { CreateExerciseDto, Exercise, OneRepMax, UpdateExerciseDto } from '../../models/exercise.model';
 import type { CreateRoutineDto, Routine, UpdateRoutineDto } from '../../models/routine.model';
 import type { CreateRoutineExerciseDto, RoutineExercise, UpdateRoutineExerciseDto } from '../../models/routine-exercise.model';
 import { GUEST } from './guest';
 import { newLocalId } from './local-db';
 import { page } from './local-store';
 import { SyncService } from './sync.service';
-import { t } from '../i18n/i18n';
+import { lang, t } from '../i18n/i18n';
+import { findable, fold } from '../../shared/format';
 
 const problem = (status: number, message: string, params?: Record<string, number>) => new HttpErrorResponse({ status, error: { status, message: t(message, params) } });
 
-/** The catalog ships with the app; it is loaded the first time it is needed. */
-let catalog: Promise<Exercise[]> | null = null;
-export function exerciseCatalog(): Promise<Exercise[]> {
-  catalog ??= import('./catalog').then(({ EXERCISES }) => EXERCISES.map(([id, name, muscleGroup, description, executionTip]) => (
-    { id, name, muscleGroup: muscleGroup as MuscleGroup, description, executionTip, createdAt: '', updatedAt: '' })));
+/**
+ * The catalog ships with the app; it is loaded the first time it is needed.
+ * In English unless the app is in Spanish (or `english` asks for it, to match
+ * names against the API).
+ */
+const catalogs = new Map<boolean, Promise<Exercise[]>>();
+export function exerciseCatalog(english = false): Promise<Exercise[]> {
+  const spanish = !english && lang === 'es';
+  let catalog = catalogs.get(spanish);
+  if (!catalog) {
+    catalog = import('./catalog').then(({ EXERCISES }) => EXERCISES.map(([id, name, muscleGroup, description, executionTip, nameEs, descriptionEs]) => (
+      spanish && nameEs
+        ? { id, name: nameEs, originalName: name, muscleGroup: muscleGroup as MuscleGroup, description: descriptionEs ?? description, executionTip, ownerId: null, createdAt: '', updatedAt: '' }
+        : { id, name, muscleGroup: muscleGroup as MuscleGroup, description, executionTip, ownerId: null, createdAt: '', updatedAt: '' })));
+    catalogs.set(spanish, catalog);
+  }
   return catalog;
 }
 
@@ -29,19 +41,44 @@ export function exerciseCatalog(): Promise<Exercise[]> {
 export class GuestStore {
   private readonly sync = inject(SyncService);
 
-  async exercises(params: { name?: string; muscleGroup?: string; order?: string; limit?: number; page?: number } = {}): Promise<ApiResponse<Exercise[]>> {
-    const name = params.name?.toLowerCase();
-    const rows = (await exerciseCatalog())
-      .filter((e) => (!name || e.name.toLowerCase().includes(name)) && (!params.muscleGroup || e.muscleGroup === params.muscleGroup))
-      // The catalog has no dates to order by: A to Z.
-      .sort((a, b) => a.name.localeCompare(b.name));
-    return page(rows, params.limit, params.page);
+  /** The person's own exercises first, newest first; then the catalog, A to Z (it has no dates to order by). */
+  async exercises(params: { name?: string; muscleGroup?: string; order?: string; limit?: number; page?: number; mine?: boolean } = {}): Promise<ApiResponse<Exercise[]>> {
+    const own = (await (await this.sync.local()).exercises.toArray()).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    const all = params.mine ? own : [...own, ...(await exerciseCatalog()).slice().sort((a, b) => a.name.localeCompare(b.name))];
+    const rows = all.filter((e) => findable(e, params.name ?? '') && (!params.muscleGroup || e.muscleGroup === params.muscleGroup));
+    return page(params.order === '2' ? rows.slice().sort((a, b) => a.name.localeCompare(b.name)) : rows, params.limit, params.page);
   }
 
   async exercise(id: number): Promise<ApiResponse<Exercise>> {
-    const e = (await exerciseCatalog()).find((x) => x.id === id);
+    const e = id < 0 ? await (await this.sync.local()).exercises.get(id) : (await exerciseCatalog()).find((x) => x.id === id);
     if (!e) throw problem(404, 'Exercise with id {id} not found', { id });
     return { status: 200, data: e };
+  }
+
+  /** Like the API: no two exercises the person sees share a name (in either language, ignoring case and accents). */
+  private async nameTaken(name: string, except = 0): Promise<boolean> {
+    const n = fold(name.trim());
+    const own = await (await this.sync.local()).exercises.toArray();
+    return [...own, ...(await exerciseCatalog())].some((e) => e.id !== except && (fold(e.name) === n || fold(e.originalName ?? '') === n));
+  }
+
+  async createExercise(dto: CreateExerciseDto): Promise<ApiResponse<Exercise>> {
+    if (await this.nameTaken(dto.name)) throw problem(409, 'There is already an exercise with this name');
+    const now = new Date().toISOString();
+    const e: Exercise = { id: newLocalId(), name: dto.name.trim(), description: dto.description, executionTip: dto.executionTip, muscleGroup: dto.muscleGroup, ownerId: GUEST.id, createdAt: now, updatedAt: now };
+    await (await this.sync.local()).exercises.add(e);
+    return { status: 201, data: e };
+  }
+
+  async updateExercise(id: number, dto: UpdateExerciseDto): Promise<ApiResponse<Exercise>> {
+    const db = await this.sync.local();
+    const e = id < 0 ? await db.exercises.get(id) : undefined;
+    if (!e) throw problem(id > 0 ? 403 : 404, id > 0 ? 'Only your own exercises can be changed' : 'Exercise with id {id} not found', { id });
+    if (dto.name !== undefined && await this.nameTaken(dto.name, id)) throw problem(409, 'There is already an exercise with this name');
+    const next: Exercise = { ...e, ...Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined)), updatedAt: new Date().toISOString() };
+    if (dto.name !== undefined) next.name = dto.name.trim();
+    await db.exercises.put(next);
+    return { status: 200, data: next };
   }
 
   /** Same as the API: the best set of the 4 weeks before the last time, averaging Epley and Brzycki. */

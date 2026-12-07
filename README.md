@@ -64,11 +64,16 @@ A training log that looks like a hardcore flyer. No badges, no streak emails, no
 | Create routines and choose the order of their exercises | ✓ | ✓ |
 | Edit their own profile and password | ✓ | ✓ |
 | Light and dark theme | ✓ | ✓ |
+| Add an exercise the catalog lacks, seen only by them | ✓ | |
 | Manage the exercise catalog | | ✓ |
 | Manage default routines | | ✓ |
 | Manage members and assign routines | | ✓ |
 
 Sign up, email verification and password recovery run on Keycloak. Tokens are sent only to the API.
+
+### Exercises of your own
+
+When the exercise someone does is not in the catalog, they make it. The form asks for the name first and shows the exercises that look like it ("These exercises are already in the app"); only after "None of these" does it ask for the rest, so the same exercise is not made twice. The routine and workout pickers link to it ("Not in the list? Make it") and come back once it is made. Only its owner sees it, marked *Your own*, with a *Yours* tab in the list.
 
 ### Without internet
 
@@ -85,8 +90,9 @@ A member can train without a connection: start and finish sessions, and log, edi
 *Start without an account* on the home page opens the app straight away, with no server at all: the phone app works this way from its first start.
 
 - Sessions, sets and routines live in the device database `gopher-gains-guest`. The app never calls Keycloak or the API in this mode, and the top bar says *Only on this device*.
-- The exercise catalog ships inside the app ([`core/offline/catalog.ts`](src/app/core/offline/catalog.ts), loaded only in this mode). Write it again from the database with `sh tools/make-catalog.sh` after the exercises change.
-- Signing in or creating an account (from *Account*) moves everything to the account: the routines are created on the API, and the sessions and sets are sent by the sync like any offline change. Exercises are matched by name, so a server that numbers them differently still works; sets of an exercise the server does not have are left out.
+- The exercise catalog ships inside the app, in English and Spanish ([`core/offline/catalog.ts`](src/app/core/offline/catalog.ts), loaded only in this mode). Write it again from the database with `sh tools/make-catalog.sh` after the exercises or their translations change.
+- Exercises of one's own are kept on the device too, with negative ids.
+- Signing in or creating an account (from *Account*) moves everything to the account: one's own exercises and the routines are created on the API, and the sessions and sets are sent by the sync like any offline change. Catalog exercises are matched by their English name, so a server that numbers them differently still works; sets of an exercise the server does not have are left out.
 - *Erase my data* on the account page deletes it and goes back to the start.
 - Keycloak now starts only when someone signs in, or comes back from signing in, or has a saved session. Before, it started on every visit and could hold a phone without a server on a blank screen.
 
@@ -96,7 +102,7 @@ The app speaks English and Spanish. It starts in the device's language and can b
 
 - Texts are written in English in the code and go through `t()` (or the `| t` pipe in templates). The English text is the key of the Spanish dictionary, [`core/i18n/es.ts`](src/app/core/i18n/es.ts); a text missing there shows in English. Values go in braces: `t('Log set {n}', { n })`, and `plural(n, '{n} set', '{n} sets')` picks the singular.
 - The shared components (page head, empty state, error, toast, confirm dialog, tabs, figures) translate what they are given, so a page passes plain English.
-- Dates and numbers follow the language. Exercise names and descriptions come from the database and stay in English; muscle groups are translated.
+- Dates and numbers follow the language. The API sends exercise names and descriptions in the app's language (the `Accept-Language` header, added by `core/i18n/lang.interceptor.ts`); execution tips are English only for now. Searches find an exercise by its name in either language, with or without accents.
 - To add a text: write it in English with `t`, and add the Spanish line to `es.ts`.
 
 ## Run it

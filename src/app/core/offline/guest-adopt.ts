@@ -13,15 +13,18 @@ import { SyncService } from './sync.service';
 /** What moved to the account, to tell the person. */
 export interface Adopted { sessions: number; sets: number; routines: number; skipped: number; }
 
+const ENGLISH = { 'Accept-Language': 'en' };
+
 /** A guest routine already made on the API: its id there, and whether its exercises were added too. */
 interface Made { id: number; done: boolean; }
 
 /**
  * Moves what someone did without an account into the account they signed in
- * to. Routines are created on the API; sessions and sets go into the member's
- * device data as unsent changes, so the sync sends them with their own ids.
- * Exercises are matched by name, because another server may number them
- * differently. If it stops halfway it picks up from there next time.
+ * to. The person's own exercises and routines are created on the API;
+ * sessions and sets go into the member's device data as unsent changes, so
+ * the sync sends them with their own ids. Catalog exercises are matched by
+ * their English name, because another server may number them differently.
+ * If it stops halfway it picks up from there next time.
  */
 @Injectable({ providedIn: 'root' })
 export class GuestAdopt {
@@ -44,12 +47,27 @@ export class GuestAdopt {
     if (!(await Dexie.exists(name))) return;
     const guest = new LocalDb('guest');
     try {
-      const [sessions, sets, routines] = await Promise.all([guest.sessions.toArray(), guest.sets.toArray(), guest.routines.toArray()]);
-      if (!sessions.length && !routines.length) { guest.close(); await Dexie.delete(name); return; }
+      const [sessions, sets, routines, own] = await Promise.all([guest.sessions.toArray(), guest.sets.toArray(), guest.routines.toArray(), guest.exercises.toArray()]);
+      if (!sessions.length && !routines.length && !own.length) { guest.close(); await Dexie.delete(name); return; }
 
       const exerciseId = await this.exerciseMap();
       const made = new Map<number, Made>(((await guest.meta.get('made'))?.value as [number, Made][] | undefined) ?? []);
       const remember = () => guest.meta.put({ key: 'made', value: [...made] });
+
+      // Their own exercises become the member's own. One already made (before
+      // stopping, or with the same name) is found by name instead.
+      for (const e of own) {
+        const { data } = await firstValueFrom(this.http.post<ApiResponse<Exercise>>(`${this.api}/exercise/create`, {
+          name: e.name, description: e.description, executionTip: e.executionTip, muscleGroup: e.muscleGroup,
+        })).catch(async (err) => {
+          if (!(err instanceof HttpErrorResponse && err.status === 409)) throw err;
+          const found = await firstValueFrom(this.http.get<ApiResponse<Exercise[]>>(`${this.api}/exercise/getAll`, { params: { name: e.name, limit: 50 }, headers: ENGLISH }));
+          const same = found.data.find((x) => x.name.trim().toLowerCase() === e.name.trim().toLowerCase());
+          if (!same) throw err;
+          return { data: same };
+        });
+        exerciseId.set(e.id, data.id);
+      }
 
       for (const r of routines) {
         let m = made.get(r.id);
@@ -90,12 +108,12 @@ export class GuestAdopt {
     }
   }
 
-  /** Catalog id → the API's id for the exercise with the same name. */
+  /** Catalog id → the API's id for the exercise with the same name, both in English. */
   private async exerciseMap(): Promise<Map<number, number>> {
-    const { data } = await firstValueFrom(this.http.get<ApiResponse<Exercise[]>>(`${this.api}/exercise/getAll`, { params: { limit: 5000 } }));
-    const byName = new Map(data.map((e) => [e.name.trim().toLowerCase(), e.id]));
+    const { data } = await firstValueFrom(this.http.get<ApiResponse<Exercise[]>>(`${this.api}/exercise/getAll`, { params: { limit: 5000 }, headers: ENGLISH }));
+    const byName = new Map(data.filter((e) => e.ownerId == null).map((e) => [e.name.trim().toLowerCase(), e.id]));
     const map = new Map<number, number>();
-    for (const e of await exerciseCatalog()) {
+    for (const e of await exerciseCatalog(true)) {
       const id = byName.get(e.name.trim().toLowerCase());
       if (id) map.set(e.id, id);
     }

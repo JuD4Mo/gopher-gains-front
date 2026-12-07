@@ -15,7 +15,8 @@ export class ExerciseService {
   private readonly store = inject(GuestStore);
   private readonly baseUrl = `${environment.apiUrl}/exercise`;
 
-  getAll(params?: { name?: string; muscleGroup?: string; order?: string; limit?: number; page?: number }) {
+  /** order: '0' newest first (the default), '1' oldest first, '2' by name. mine: only the person's own. */
+  getAll(params?: { name?: string; muscleGroup?: string; order?: string; limit?: number; page?: number; mine?: boolean }) {
     if (this.guest()) return from(this.store.exercises(params));
     let httpParams = new HttpParams();
     if (params) {
@@ -26,9 +27,10 @@ export class ExerciseService {
     return this.http.get<ApiResponse<Exercise[]>>(`${this.baseUrl}/getAll`, { params: httpParams });
   }
 
-  getById(id: number) {
+  /** original: in English whatever the app's language, to edit the catalog as it is stored. */
+  getById(id: number, original = false) {
     if (this.guest()) return from(this.store.exercise(id));
-    return this.http.get<ApiResponse<Exercise>>(`${this.baseUrl}/getById/${id}`);
+    return this.http.get<ApiResponse<Exercise>>(`${this.baseUrl}/getById/${id}`, original ? { headers: { 'Accept-Language': 'en' } } : {});
   }
 
   getOneRepMax(exerciseId: number, userId: number) {
@@ -36,11 +38,14 @@ export class ExerciseService {
     return this.http.get<ApiResponse<OneRepMax>>(`${this.baseUrl}/onerm/${exerciseId}`, { params: { userId } });
   }
 
+  /** An admin adds to the catalog; anyone else makes an exercise only they see. */
   create(dto: CreateExerciseDto) {
+    if (this.guest()) return from(this.store.createExercise(dto));
     return this.http.post<ApiResponse<Exercise>>(`${this.baseUrl}/create`, dto);
   }
 
   update(id: number, dto: UpdateExerciseDto) {
+    if (this.guest()) return from(this.store.updateExercise(id, dto));
     return this.http.patch<ApiResponse<Exercise>>(`${this.baseUrl}/update/${id}`, dto);
   }
 }

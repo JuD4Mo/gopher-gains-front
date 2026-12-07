@@ -1,28 +1,37 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subject, debounceTime, of, switchMap, catchError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
 import type { MuscleGroup } from '../../models/api-response.model';
-import type { CreateExerciseDto, OneRepMax } from '../../models/exercise.model';
+import type { CreateExerciseDto, Exercise, OneRepMax } from '../../models/exercise.model';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, type Art } from '../../shared/components/ui';
-import { apiMessage, capital } from '../../shared/format';
+import { apiMessage, capital, fold } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
-import { TPipe, locale } from '../../core/i18n/i18n';
+import { TPipe, lang, locale } from '../../core/i18n/i18n';
+
+/** How many look-alikes to show before creating an exercise. */
+const LIKE = 8;
 
 @Component({
   selector: 'app-exercise-form',
   imports: [TPipe, RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, LoadingComponent],
   template: `
     <div class="sheet">
-      <a routerLink="/exercises" class="back">{{ 'Back to exercises' | t }}</a>
-      <app-page-head [title]="!auth.isAdmin() ? name() || 'Exercise' : isEdit() ? 'Edit exercise' : 'New exercise'" />
+      <a [routerLink]="back ?? '/exercises'" class="back">{{ (back ? 'Go back' : 'Back to exercises') | t }}</a>
+      <app-page-head [title]="!isEdit() ? 'New exercise' : form() ? 'Edit exercise' : name() || 'Exercise'" />
       @if (loading()) { <app-loading /> }
-      @else if (!auth.isAdmin()) {
+      @else if (!form()) {
         <app-error [message]="error()" />
         <div class="form">
           <div class="body read">
-            <span class="tag">{{ capital(muscle()) }}</span>
+            <div class="tags">
+              <span class="tag">{{ capital(muscle()) }}</span>
+              @if (mine()) { <span class="tag own">{{ 'Your own' | t }}</span> }
+            </div>
+            @if (mine()) { <p class="note">{{ 'Only you see this exercise.' | t }} <button type="button" class="link" (click)="editing.set(true)">{{ 'Edit' | t }}</button></p> }
             <section class="rm" [attr.aria-label]="'Estimated one-rep max' | t">
               @if (oneRm(); as r) {
                 <p class="note">{{ 'Your estimated 1RM' | t }}</p>
@@ -36,9 +45,11 @@ import { TPipe, locale } from '../../core/i18n/i18n';
               <dl class="facts">
                 @for (row of f; track row.label) { <div><dt>{{ row.label | t }}</dt><dd>{{ row.text }}</dd></div> }
               </dl>
-            } @else { <p class="what">{{ description() }}</p> }
-            <h2 class="shout h2">{{ 'How to do it well' | t }}</h2>
-            <p class="what">{{ tip() }}</p>
+            } @else if (description()) { <p class="what">{{ description() }}</p> }
+            @if (tip()) {
+              <h2 class="shout h2">{{ 'How to do it well' | t }}</h2>
+              <p class="what" [attr.lang]="translatedTip() ? null : 'en'">{{ tip() }}</p>
+            }
           </div>
           <app-plate [art]="plate()" />
         </div>
@@ -46,20 +57,43 @@ import { TPipe, locale } from '../../core/i18n/i18n';
         <form class="form" (ngSubmit)="onSubmit()">
           <div class="body">
             <app-error [message]="error()" />
-            <label class="fld"><span>{{ 'Name' | t }}</span><input class="in" [(ngModel)]="name" name="name" maxlength="100" /></label>
-            <fieldset><legend>{{ 'Muscle group' | t }}</legend>
-              <div class="pick">
-                @for (m of muscles; track m) {
-                  <label><input type="radio" name="muscle" [value]="m" [checked]="muscle() === m" (change)="muscle.set(m)" /><span>{{ capital(m) }}</span></label>
+            @if (isEdit() && auth.isAdmin() && catalog() && spanish) { <p class="note">{{ 'The catalog is kept in English: write it in English.' | t }}</p> }
+            <label class="fld"><span>{{ 'Name' | t }}</span><input class="in" [ngModel]="name()" (ngModelChange)="onName($event)" name="name" maxlength="100" autocomplete="off" /></label>
+            @if (!isEdit()) {
+              <section class="like" aria-live="polite">
+                @if (similar().length) {
+                  <p class="lead">{{ 'These exercises are already in the app:' | t }}</p>
+                  <ul>
+                    @for (e of similar(); track e.id) {
+                      <li><a [routerLink]="['/exercises', e.id]"><span class="name">{{ e.name }}</span><span class="muscle">{{ capital(e.muscleGroup) }}@if (e.ownerId != null) { · {{ 'Your own' | t }} }</span></a></li>
+                    }
+                  </ul>
+                  @if (!confirmed()) {
+                    <button type="button" class="btn" (click)="confirmed.set(true)">{{ 'None of these. Create “{name}”' | t: { name: name().trim() } }}</button>
+                  }
+                } @else if (checked()) {
+                  <p class="note">{{ 'Nothing like it in the app yet.' | t }}</p>
+                } @else {
+                  <p class="note">{{ 'Write the name first: you will see if it is already in the app.' | t }}</p>
                 }
+              </section>
+            }
+            @if (open()) {
+              <fieldset><legend>{{ 'Muscle group' | t }}</legend>
+                <div class="pick">
+                  @for (m of muscles; track m) {
+                    <label><input type="radio" name="muscle" [value]="m" [checked]="muscle() === m" (change)="muscle.set(m)" /><span>{{ capital(m) }}</span></label>
+                  }
+                </div>
+              </fieldset>
+              <label class="fld"><span>{{ 'Description' | t }} <small class="note">{{ 'optional' | t }}</small></span><textarea class="in" rows="3" [(ngModel)]="description" name="description" maxlength="2000"></textarea></label>
+              <label class="fld"><span>{{ 'How to do it well' | t }} <small class="note">{{ 'optional' | t }}</small></span><textarea class="in" rows="3" [(ngModel)]="tip" name="tip" maxlength="4000"></textarea></label>
+              <div class="acts">
+                <button class="btn big" [disabled]="submitting()">{{ (submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create exercise') | t }}</button>
+                @if (isEdit() && !auth.isAdmin()) { <button type="button" class="link" (click)="cancelEdit()">{{ 'Cancel' | t }}</button> }
+                @else { <a [routerLink]="back ?? '/exercises'" class="link">{{ 'Cancel' | t }}</a> }
               </div>
-            </fieldset>
-            <label class="fld"><span>{{ 'Description' | t }}</span><textarea class="in" rows="3" [(ngModel)]="description" name="description"></textarea></label>
-            <label class="fld"><span>{{ 'How to do it well' | t }}</span><textarea class="in" rows="3" [(ngModel)]="tip" name="tip"></textarea></label>
-            <div class="acts">
-              <button class="btn big" [disabled]="submitting()">{{ (submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create exercise') | t }}</button>
-              <a routerLink="/exercises" class="link">{{ 'Cancel' | t }}</a>
-            </div>
+            }
           </div>
           <app-plate art="bell" />
         </form>
@@ -69,7 +103,10 @@ import { TPipe, locale } from '../../core/i18n/i18n';
   styles: `
     .what { font-size: 20px; max-width: 60ch; white-space: pre-line; }
     .read { display: grid; gap: 22px; align-content: start; }
-    .tag { justify-self: start; font: 700 14px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 8px 12px; background: var(--ink); color: var(--ground); }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag { font: 700 14px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 8px 12px; background: var(--ink); color: var(--ground); }
+    .tag.own { background: #304B37; color: #F0EFE7; }
+    .read > .note { margin: 0; }
     .facts { margin: 0; max-width: 60ch; border-top: 2px solid var(--ink); }
     .facts div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
     .facts dt { font: 400 15px/1.5 var(--type); color: var(--soft); }
@@ -80,6 +117,16 @@ import { TPipe, locale } from '../../core/i18n/i18n';
     .rm p { margin: 0; }
     .rm .big { font-size: clamp(56px, 6vw, 92px); line-height: 1.05; }
     .rm .big small { font-size: .34em; font-weight: 600; padding-left: .15em; }
+    .like { display: grid; gap: 12px; justify-items: start; max-width: 60ch; }
+    .like .lead { margin: 0; font-weight: 700; font-size: 17px; }
+    .like ul { list-style: none; margin: 0; padding: 0; width: 100%; border-top: 1px solid var(--hair); }
+    .like a { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; min-height: 48px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+    .like a:hover { background: var(--field); color: var(--on-field); padding-inline: 10px; }
+    .like .name { font-size: 18px; }
+    .like .muscle { font: 400 14px var(--type); color: var(--soft); white-space: nowrap; }
+    .like a:hover .muscle { color: var(--on-field-soft); }
+    .like .note { margin: 0; }
+    .fld small { font-weight: 400; }
     @media (max-width: 520px) { .facts div { grid-template-columns: 1fr; gap: 2px; } }
   `,
 })
@@ -89,8 +136,10 @@ export class ExerciseFormPage implements OnInit {
   private readonly router = inject(Router);
   private readonly exerciseService = inject(ExerciseService);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly capital = capital;
+  protected readonly spanish = lang === 'es';
   protected readonly muscles: MuscleGroup[] = ['chest', 'back', 'legs', 'arms', 'delts', 'abs'];
   protected readonly isEdit = signal(false);
   protected readonly loading = signal(false);
@@ -100,6 +149,9 @@ export class ExerciseFormPage implements OnInit {
   protected readonly description = signal('');
   protected readonly tip = signal('');
   protected readonly muscle = signal<MuscleGroup | ''>('');
+  protected readonly exercise = signal<Exercise | null>(null);
+  /** Where to go after creating, when another page sent the person here (a routine, a workout). */
+  protected readonly back = safePath(this.route.snapshot.queryParamMap.get('back'));
   private editId = 0;
   /** A different drawing for different exercises, so the pages do not all look alike. */
   protected readonly plate = signal<Art>('bell');
@@ -107,45 +159,127 @@ export class ExerciseFormPage implements OnInit {
   protected readonly rmChecked = signal(false);
   protected day(iso: string): string { return new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' }); }
 
-  /** The catalog writes "Target: x. Equipment: y. Also works: z." Shown as rows; any other text stays as it is. */
+  /** The person's own exercise: only they see it, and they may change it. */
+  protected readonly mine = computed(() => { const e = this.exercise(); return e?.ownerId != null && e.ownerId === this.auth.me()?.id; });
+  protected readonly catalog = computed(() => this.exercise()?.ownerId == null);
+  /** Tips are not translated yet: a Spanish page marks an English one as English. */
+  protected readonly translatedTip = computed(() => !this.spanish || !this.catalog());
+  protected readonly editing = signal(false);
+  /** Admins edit the catalog right away; members read, and edit their own on request. */
+  protected readonly form = computed(() => !this.isEdit() || this.editing());
+
+  /** Look-alikes of the name being written, so the same exercise is not made twice. */
+  protected readonly similar = signal<Exercise[]>([]);
+  protected readonly checked = signal(false);
+  protected readonly confirmed = signal(false);
+  protected readonly open = computed(() => this.isEdit() || this.confirmed() || (this.checked() && this.similar().length === 0));
+  private readonly typed = new Subject<string>();
+
+  /** The catalog writes "Target: x. Equipment: y. Also works: z." (in Spanish "Objetivo… Equipo… También trabaja…"). Shown as rows; any other text stays as it is. */
   protected readonly facts = computed(() => {
-    const labels: Record<string, string> = { target: 'Target', equipment: 'Equipment', 'also works': 'Also works' };
-    const rows = [...this.description().matchAll(/(Target|Equipment|Also works):\s*([^.]+)\.?/gi)]
-      .map((m) => ({ label: labels[m[1].toLowerCase()], text: m[2].trim() }));
-    return rows.length && this.description().replace(/(Target|Equipment|Also works):\s*[^.]+\.?/gi, '').trim() === '' ? rows : null;
+    const labels: Record<string, string> = { target: 'Target', equipment: 'Equipment', 'also works': 'Also works', objetivo: 'Target', equipo: 'Equipment', 'también trabaja': 'Also works' };
+    const pattern = /(Target|Equipment|Also works|Objetivo|Equipo|También trabaja):\s*([^.]+)\.?/gi;
+    const rows = [...this.description().matchAll(pattern)].map((m) => ({ label: labels[m[1].toLowerCase()], text: m[2].trim() }));
+    return rows.length && this.description().replace(pattern, '').trim() === '' ? rows : null;
   });
 
   ngOnInit() {
     this.editId = Number(this.route.snapshot.paramMap.get('id'));
     const plates: Art[] = ['bell', 'cat', 'devil', 'lunar', 'bloom'];
-    this.plate.set(plates[this.editId % plates.length]);
-    if (!this.editId) return;
+    this.plate.set(plates[Math.abs(this.editId) % plates.length]);
+    if (!this.editId) {
+      this.typed.pipe(
+        debounceTime(300),
+        switchMap((text) => this.lookAlikes(text)),
+        takeUntilDestroyed(this.destroyRef),
+      ).subscribe((found) => { this.similar.set(found); this.checked.set(true); });
+      const start = this.route.snapshot.queryParamMap.get('name');
+      if (start) this.onName(start.slice(0, 100));
+      return;
+    }
     this.isEdit.set(true);
+    this.editing.set(this.auth.isAdmin());
     const me = this.auth.me()?.id;
     if (me && !this.auth.isAdmin()) this.exerciseService.getOneRepMax(this.editId, me).subscribe({
       next: ({ data }) => { this.oneRm.set(data); this.rmChecked.set(true); },
       error: () => this.rmChecked.set(true), // no sets yet
     });
+    this.load();
+  }
+
+  private load() {
     this.loading.set(true);
-    this.exerciseService.getById(this.editId).subscribe({
-      next: ({ data }) => {
-        this.name.set(data.name); this.description.set(data.description);
-        this.tip.set(data.executionTip); this.muscle.set(data.muscleGroup);
-        this.loading.set(false);
-      },
+    // Admins edit the catalog as it is stored, in English.
+    this.exerciseService.getById(this.editId, this.auth.isAdmin()).subscribe({
+      next: ({ data }) => { this.fill(data); this.loading.set(false); },
       error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
     });
   }
 
+  private fill(e: Exercise) {
+    this.exercise.set(e);
+    this.name.set(e.name); this.description.set(e.description);
+    this.tip.set(e.executionTip); this.muscle.set(e.muscleGroup);
+  }
+
+  protected onName(text: string) {
+    this.name.set(text);
+    if (this.isEdit()) return;
+    this.checked.set(false);
+    this.typed.next(text);
+  }
+
+  /**
+   * Exercises whose names share the words written, best first. Asks by the
+   * longest word, then keeps those with most of the words, so "flat bench
+   * press" still finds "Barbell bench press".
+   */
+  private lookAlikes(text: string) {
+    const words = fold(text).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
+    if (!words.length) return of([] as Exercise[]);
+    const longest = words.reduce((a, b) => (b.length > a.length ? b : a));
+    return this.exerciseService.getAll({ name: longest, limit: 300, order: '2' }).pipe(
+      switchMap(({ data }) => {
+        const scored = data.map((e) => {
+          const hay = fold(`${e.name} ${e.originalName ?? ''}`);
+          return { e, score: words.filter((w) => hay.includes(w)).length };
+        });
+        const best = Math.max(0, ...scored.map((s) => s.score));
+        const floor = Math.max(1, Math.min(best, Math.ceil(words.length / 2)));
+        return of(scored.filter((s) => s.score >= floor).sort((a, b) => b.score - a.score || a.e.name.length - b.e.name.length).slice(0, LIKE).map((s) => s.e));
+      }),
+      catchError(() => of([] as Exercise[])),
+    );
+  }
+
+  protected cancelEdit() {
+    const e = this.exercise();
+    if (e) this.fill(e);
+    this.error.set(null);
+    this.editing.set(false);
+  }
+
   protected onSubmit() {
     const muscleGroup = this.muscle();
-    if (!this.name() || !this.description() || !this.tip() || !muscleGroup) { this.error.set('All fields are required.'); return; }
-    if (this.name().length > 100) { this.error.set('The name can have up to 100 characters.'); return; }
-    const dto: CreateExerciseDto = { name: this.name(), description: this.description(), executionTip: this.tip(), muscleGroup };
+    const name = this.name().trim();
+    if (!name || !muscleGroup) { this.error.set('Write a name and choose a muscle group.'); return; }
+    const dto: CreateExerciseDto = { name, description: this.description().trim(), executionTip: this.tip().trim(), muscleGroup };
     this.submitting.set(true); this.error.set(null);
     (this.isEdit() ? this.exerciseService.update(this.editId, dto) : this.exerciseService.create(dto)).subscribe({
-      next: () => { this.toast.show(this.isEdit() ? 'Exercise updated' : 'Exercise created'); this.router.navigate(['/exercises']); },
+      next: ({ data }) => {
+        this.toast.show(this.isEdit() ? 'Exercise updated' : 'Exercise created');
+        this.submitting.set(false);
+        if (this.isEdit() && !this.auth.isAdmin()) { this.fill({ ...this.exercise()!, ...data }); this.editing.set(false); return; }
+        if (this.back) this.router.navigateByUrl(this.back);
+        else if (this.isEdit()) this.router.navigate(['/exercises']);
+        else this.router.navigate(['/exercises', data.id]);
+      },
       error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
     });
   }
+}
+
+/** Only a path inside the app, never another site. */
+function safePath(path: string | null): string | null {
+  return path && path.startsWith('/') && !path.startsWith('//') ? path : null;
 }

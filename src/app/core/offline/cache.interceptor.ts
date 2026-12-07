@@ -12,7 +12,9 @@ import { SyncService } from './sync.service';
 export const cacheInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.method !== 'GET' || !req.url.startsWith(`${environment.apiUrl}/`) || req.url.includes('/sync/')) return next(req);
   const sync = inject(SyncService);
-  const key = req.urlWithParams;
+  // English answers keep the plain address, as before there were languages.
+  const asked = req.headers.get('Accept-Language');
+  const key = !asked || asked === 'en' ? req.urlWithParams : `${req.urlWithParams}#${asked}`;
 
   const kept = (err: unknown) => from(Promise.resolve(sync.database?.cache.get(key))).pipe(
     switchMap((hit) => hit ? of(new HttpResponse({ status: 200, body: hit.body, url: key })) : throwError(() => err)),

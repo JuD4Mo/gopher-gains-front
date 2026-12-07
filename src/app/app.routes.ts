@@ -30,7 +30,7 @@ export const routes: Routes = [
       { canActivate: [adminGuard], path: 'admin',            component: AdminDashboardPage,  title: 'Dashboard' },
       { path: 'my',               component: AthleteDashboardPage, title: 'My Dashboard' },
       { path: 'exercises',        component: ExerciseListPage,    title: 'Exercises' },
-      { canActivate: [adminGuard], path: 'exercises/new',    component: ExerciseFormPage,    title: 'New Exercise' },
+      { path: 'exercises/new',    component: ExerciseFormPage,    title: 'New Exercise' },
       { path: 'exercises/:id',    component: ExerciseFormPage,    title: 'Edit Exercise' },
       { path: 'routines',         component: RoutineListPage,     title: 'Routines' },
       { path: 'routines/new',     component: RoutineFormPage,     title: 'New Routine' },

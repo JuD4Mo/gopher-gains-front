@@ -1,5 +1,6 @@
 import type { HttpErrorResponse } from '@angular/common/http';
 import type { ApiError } from '../models/api-response.model';
+import type { Exercise } from '../models/exercise.model';
 import { locale, t } from '../core/i18n/i18n';
 
 /** The clearest text the API gives for an error. */
@@ -44,4 +45,17 @@ export function ago(iso: string): string {
   if (m < 60) return t('{n} min ago', { n: m });
   if (m < 1440) return t('{n} h ago', { n: Math.round(m / 60) });
   return t('{n} d ago', { n: Math.round(m / 1440) });
+}
+
+/** Lowercase and without accents, so "biceps" finds "Bíceps". */
+export function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/** Every word of the query is in the exercise's name (in either language) or muscle, in any order: "press bench" finds "Barbell bench press". */
+export function findable(e: Exercise, query: string): boolean {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = fold(`${e.name} ${e.originalName ?? ''} ${e.muscleGroup} ${capital(e.muscleGroup)}`);
+  return words.every((w) => text.includes(w));
 }

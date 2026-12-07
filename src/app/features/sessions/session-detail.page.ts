@@ -15,7 +15,7 @@ import type { RoutineExercise } from '../../models/routine-exercise.model';
 import type { WorkoutSession } from '../../models/session.model';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent } from '../../shared/components/ui';
-import { apiMessage, capital, fullDate, number, pad, weekday } from '../../shared/format';
+import { apiMessage, capital, fullDate, number, pad, weekday, findable } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
 import { SetEntryComponent, type SetValues } from './set-entry.component';
 import { TPipe, locale, t, plural } from '../../core/i18n/i18n';
@@ -91,6 +91,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
             <div class="between"><h2 class="shout h2">{{ 'Which one' | t }}</h2><button type="button" class="link" (click)="choosing.set(false)">{{ 'Cancel' | t }}</button></div>
             <input class="in" type="search" [placeholder]="'Type to filter' | t" [attr.aria-label]="'Filter exercises' | t" [(ngModel)]="filter" />
             <div class="opts">@for (ex of options(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> } @empty { <p class="note">{{ 'No exercises found.' | t }}</p> }</div>
+            <a class="link make" routerLink="/exercises/new" [queryParams]="{ name: filter().trim() || null, back: here }">{{ 'Not in the list? Make it' | t }}</a>
           </section>
         } @else if (blocks().length && s.status === 'in_progress') {
           <div class="acts more"><button type="button" class="btn big" (click)="openChoose()">{{ 'Another exercise' | t }}</button></div>
@@ -146,6 +147,7 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
     .choose { border-top: 2px solid var(--ink); margin-top: 26px; padding-top: 20px; }
     .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 0 30px; padding-top: 12px; }
     .opts button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+    .make { display: inline-block; margin-top: 14px; }
     .opts .name { font-size: 20px; } .opts button:hover { background: var(--field); color: var(--on-field); padding: 10px 12px; } .opts button:hover .note, .opts button:hover .muscle { color: var(--on-field-soft); opacity: 1; }
     .end { display: grid; grid-template-columns: 2fr 1.2fr 1fr; gap: 24px 46px; align-items: end; padding-top: 44px; }
     .lab { font-weight: 700; font-size: 15px; }
@@ -239,6 +241,8 @@ export class SessionDetailPage implements OnInit {
   protected readonly restLeft = computed(() => { const e = this.restEnd(); return e === null ? null : Math.max(0, Math.ceil((e - this.now()) / 1000)); });
   protected clock(secs: number): string { return `${Math.floor(secs / 60)}:${pad(secs % 60)}`; }
   private id = 0;
+  /** Where the exercise form comes back to after making a missing exercise. */
+  protected get here(): string { return `/sessions/${this.id}`; }
 
   /** Only an open session can change its sets. */
   protected readonly open = computed(() => this.session()?.status === 'in_progress');
@@ -277,8 +281,7 @@ export class SessionDetailPage implements OnInit {
 
   protected readonly options = computed(() => {
     const shown = new Set(this.blocks().map((b) => b.id));
-    const q = this.filter().trim().toLowerCase();
-    return this.exercises().filter((e) => !shown.has(e.id) && (!q || e.name.toLowerCase().includes(q) || e.muscleGroup.includes(q)));
+    return this.exercises().filter((e) => !shown.has(e.id) && findable(e, this.filter()));
   });
 
   protected readonly position = computed(() => {

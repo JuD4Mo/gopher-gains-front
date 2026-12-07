@@ -6,6 +6,10 @@ export interface Exercise {
   description: string;
   executionTip: string;
   muscleGroup: MuscleGroup;
+  /** The member who made it for themselves; null for the shared catalog. */
+  ownerId?: number | null;
+  /** The English name of a translated catalog exercise, so it is found by either. */
+  originalName?: string;
   createdAt: string;
   updatedAt: string;
 }
