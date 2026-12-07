@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { t } from '../i18n/i18n';
 import { SyncService } from './sync.service';
 
 /**
@@ -10,13 +11,16 @@ import { SyncService } from './sync.service';
   selector: 'app-sync-status',
   template: `
     @if (label(); as l) {
-      <button type="button" class="sync" [class.warn]="warn()" (click)="tap()" [attr.aria-label]="l + (sync.state() === 'guest' ? '. Sign in to keep it' : '. Sync now')" [disabled]="sync.state() === 'syncing'">
-        <i aria-hidden="true"></i>{{ l }}
+      <button type="button" class="sync" [class.warn]="warn()" (click)="tap()" [attr.aria-label]="l + '. ' + (sync.state() === 'guest' ? signIn : syncNow)" [disabled]="sync.state() === 'syncing'">
+        <i aria-hidden="true"></i><span class="t">{{ l }}</span>
       </button>
     }
   `,
   styles: `
-    .sync { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; font: 400 14px var(--type); color: var(--soft); white-space: nowrap; }
+    :host { min-width: 0; }
+    .sync { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; max-width: 100%; padding: 0 12px; font: 400 14px var(--type); color: var(--soft); white-space: nowrap; }
+    /* On a narrow top bar the words give way, never the bar. */
+    .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .sync:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
     .sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--live, #304B37); flex: none; }
     .sync.warn { color: var(--ink); }
@@ -28,6 +32,8 @@ import { SyncService } from './sync.service';
 export class SyncStatusComponent {
   protected readonly sync = inject(SyncService);
   private readonly router = inject(Router);
+  protected readonly signIn = t('Sign in to keep it');
+  protected readonly syncNow = t('Sync now');
   protected readonly warn = computed(() => ['offline', 'error', 'guest'].includes(this.sync.state()));
 
   protected tap(): void {
@@ -36,14 +42,14 @@ export class SyncStatusComponent {
   }
   protected readonly label = computed(() => {
     const n = this.sync.pending();
-    const left = n ? ` · ${n} to sync` : '';
+    const left = n ? ` · ${t('{n} to sync', { n })}` : '';
     switch (this.sync.state()) {
       case 'off': return null;
-      case 'guest': return 'Only on this device';
-      case 'syncing': return 'Syncing';
-      case 'offline': return `Offline${left}`;
-      case 'error': return `Sync failed${left}`;
-      default: return n ? `${n} to sync` : 'Synced';
+      case 'guest': return t('Only on this device');
+      case 'syncing': return t('Syncing');
+      case 'offline': return t('Offline') + left;
+      case 'error': return t('Sync failed') + left;
+      default: return n ? t('{n} to sync', { n }) : t('Synced');
     }
   });
 }

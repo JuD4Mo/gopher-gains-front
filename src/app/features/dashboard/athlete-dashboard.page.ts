@@ -11,10 +11,11 @@ import type { Routine } from '../../models/routine.model';
 import type { WorkoutSession } from '../../models/session.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
 import { dayNum, minutesOf, monthYear, number } from '../../shared/format';
+import { TPipe, locale, plural } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-athlete-dashboard',
-  imports: [RouterLink, PageHeadComponent, FigureComponent, PlateComponent, EmptyComponent, ErrorComponent, LoadingComponent],
+  imports: [TPipe, RouterLink, PageHeadComponent, FigureComponent, PlateComponent, EmptyComponent, ErrorComponent, LoadingComponent],
   template: `
     <div class="sheet">
       <app-page-head [title]="greeting" [strip]="true" art="peaks" [note]="today" />
@@ -24,17 +25,17 @@ import { dayNum, minutesOf, monthYear, number } from '../../shared/format';
         <section class="next on-field green noisy">
           <app-plate art="moth" />
           @if (open(); as s) {
-            <p class="note">Still open, started {{ monthYear(s.startTime) ? dayNum(s.startTime) + ' ' + monthYear(s.startTime) : '' }}</p>
-            <h2 class="shout">{{ s.observations || 'Workout session' }}</h2>
-            <div class="acts"><a [routerLink]="['/sessions', s.id]" class="btn big">Continue session</a></div>
+            <p class="note">{{ 'Still open, started {date}' | t: { date: monthYear(s.startTime) ? dayNum(s.startTime) + ' ' + monthYear(s.startTime) : '' } }}</p>
+            <h2 class="shout">{{ s.observations || ('Workout session' | t) }}</h2>
+            <div class="acts"><a [routerLink]="['/sessions', s.id]" class="btn big">{{ 'Continue session' | t }}</a></div>
           } @else if (first(); as r) {
-            <p class="note">From your routines. {{ r.frequency }} {{ r.frequency === 1 ? 'day' : 'days' }} a week, {{ moves() }} {{ moves() === 1 ? 'exercise' : 'exercises' }}.</p>
+            <p class="note">{{ 'From your routines. {days} a week, {moves}.' | t: { days: plural(r.frequency, '{n} day', '{n} days'), moves: plural(moves(), '{n} exercise', '{n} exercises') } }}</p>
             <h2 class="shout">{{ r.name }}</h2>
-            <div class="acts"><a routerLink="/sessions/new" [queryParams]="{ routine: r.id }" class="btn big">Begin session</a><a [routerLink]="['/routines', r.id]" class="link">See the routine</a></div>
+            <div class="acts"><a routerLink="/sessions/new" [queryParams]="{ routine: r.id }" class="btn big">{{ 'Begin session' | t }}</a><a [routerLink]="['/routines', r.id]" class="link">{{ 'See the routine' | t }}</a></div>
           } @else {
-            <p class="note">No routines yet.</p>
-            <h2 class="shout">Write your first routine</h2>
-            <div class="acts"><a routerLink="/routines/new" class="btn big">Create routine</a><a routerLink="/sessions/new" class="link">Start without one</a></div>
+            <p class="note">{{ 'No routines yet.' | t }}</p>
+            <h2 class="shout">{{ 'Write your first routine' | t }}</h2>
+            <div class="acts"><a routerLink="/routines/new" class="btn big">{{ 'Create routine' | t }}</a><a routerLink="/sessions/new" class="link">{{ 'Start without one' | t }}</a></div>
           }
         </section>
 
@@ -47,16 +48,16 @@ import { dayNum, minutesOf, monthYear, number } from '../../shared/format';
 
         <section class="split">
           <div>
-            <div class="between"><h2 class="shout h2">Last sessions</h2><a routerLink="/sessions" class="link">All sessions</a></div>
+            <div class="between"><h2 class="shout h2">{{ 'Last sessions' | t }}</h2><a routerLink="/sessions" class="link">{{ 'All sessions' | t }}</a></div>
             @if (sessions().length === 0) { <app-empty title="Side A is blank" message="Log a session and it shows up here." art="bell" /> }
             @else {
               <div class="tracks">
                 @for (s of sessions().slice(0, 6); track s.id) {
                   <a class="track" [routerLink]="['/sessions', s.id]">
                     <span class="no">{{ dayNum(s.startTime) }}</span>
-                    <span class="ttl name">{{ s.observations || 'Workout session' }}</span>
+                    <span class="ttl name">{{ s.observations || ('Workout session' | t) }}</span>
                     <span class="dots"></span>
-                    @if (s.status === 'in_progress') { <span class="live">Open</span> }
+                    @if (s.status === 'in_progress') { <span class="live">{{ 'Open' | t }}</span> }
                     @else if (mins(s.startTime, s.endTime); as m) { <span class="val">{{ m }} min</span> }
                     <span class="sub">{{ monthYear(s.startTime) }}</span>
                   </a>
@@ -65,11 +66,11 @@ import { dayNum, minutesOf, monthYear, number } from '../../shared/format';
             }
           </div>
           <div>
-            <div class="between"><h2 class="shout h2">Routines</h2><a routerLink="/routines" class="link">All routines</a></div>
+            <div class="between"><h2 class="shout h2">{{ 'Routines' | t }}</h2><a routerLink="/routines" class="link">{{ 'All routines' | t }}</a></div>
             <div class="tracks">
               @for (r of routines().slice(0, 6); track r.id) {
-                <a class="track" [routerLink]="['/routines', r.id]"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="val">{{ r.frequency }}/wk</span></a>
-              } @empty { <p class="note" style="padding: 16px 0">Nothing here yet.</p> }
+                <a class="track" [routerLink]="['/routines', r.id]"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="val">{{ '{n}/wk' | t: { n: r.frequency } }}</span></a>
+              } @empty { <p class="note" style="padding: 16px 0">{{ 'Nothing here yet.' | t }}</p> }
             </div>
           </div>
         </section>
@@ -95,8 +96,9 @@ export class AthleteDashboardPage implements OnInit {
   protected readonly monthYear = monthYear;
   protected readonly mins = minutesOf;
   protected readonly num = number;
+  protected readonly plural = plural;
   protected readonly greeting = new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 18 ? 'Afternoon' : 'Evening';
-  protected readonly today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  protected readonly today = new Date().toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' });
 
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);

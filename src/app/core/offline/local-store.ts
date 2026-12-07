@@ -5,13 +5,14 @@ import type { CreateExerciseSetDto, ExerciseSet, UpdateExerciseSetDto } from '..
 import type { CreateWorkoutSessionDto, UpdateWorkoutSessionDto, WorkoutSession } from '../../models/session.model';
 import { newLocalId, type LocalDb, type LocalSession, type LocalSet } from './local-db';
 import { SyncService } from './sync.service';
+import { t } from '../i18n/i18n';
 
 /** The API's page size when none is asked for. */
 const PAGE = 10;
 
 const problem = (status: number, message: string) => new HttpErrorResponse({ status, error: { status, message } });
-const notFound = (what: string) => problem(404, `${what} not found`);
-const locked = () => problem(409, 'This session is finished, so its sets cannot change.');
+const notFound = (what: string) => problem(404, t('{what} not found', { what }));
+const locked = () => problem(409, t('This session is finished, so its sets cannot change.'));
 
 export function page<T>(rows: T[], limit?: number, pageNo?: number): ApiResponse<T[]> {
   const perPage = limit && limit > 0 ? limit : PAGE;
@@ -40,13 +41,13 @@ export class LocalStore {
   /** By the API's id or by the local one that stood for it. */
   private async findSession(db: LocalDb, id: number): Promise<LocalSession> {
     const s = id < 0 ? await db.sessions.where('localId').equals(id).first() : await db.sessions.where('id').equals(id).first();
-    if (!s) throw notFound(`Session with id ${id}`);
+    if (!s) throw notFound(t('Session with id {id}', { id }));
     return s;
   }
 
   private async findSet(db: LocalDb, id: number): Promise<LocalSet> {
     const s = id < 0 ? await db.sets.where('localId').equals(id).first() : await db.sets.where('id').equals(id).first();
-    if (!s) throw notFound(`Set with id ${id}`);
+    if (!s) throw notFound(t('Set with id {id}', { id }));
     return s;
   }
 
@@ -143,7 +144,7 @@ export class LocalStore {
     const db = await this.sync.local();
     const x = await this.findSet(db, id);
     const s = await db.sessions.get(x.sessionClientId);
-    if (!s) throw notFound(`Set with id ${id}`);
+    if (!s) throw notFound(t('Set with id {id}', { id }));
     if (s.status === 'finished') throw locked();
     const next: LocalSet = { ...x, updatedAt: new Date().toISOString(), dirty: 1, rev: x.rev + 1 };
     if (dto.weight !== undefined) next.weight = dto.weight;

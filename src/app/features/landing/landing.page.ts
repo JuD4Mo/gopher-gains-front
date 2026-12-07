@@ -1,11 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { PlateComponent } from '../../shared/components/ui';
+import { TPipe, lang, setLang } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, PlateComponent],
+  imports: [TPipe, RouterLink, PlateComponent],
   template: `
     <main class="flyer paper noisy">
       <div class="stage">
@@ -15,12 +16,15 @@ import { PlateComponent } from '../../shared/components/ui';
         <h1><img src="/art/logo.svg" alt="Gopher Gains" width="1324" height="880" /></h1>
       </div>
       <div class="venue on-field black">
-        <p class="strip">Write down every set</p>
-        <p class="note">A training log. Then lift a little more. Without an account it stays on this device; sign in later to keep it.</p>
+        <p class="strip">{{ 'Write down every set' | t }}</p>
+        @if (!splash()) {
+        <p class="note">{{ 'A training log. Then lift a little more. Without an account it stays on this device; sign in later to keep it.' | t }}</p>
         <div class="acts">
-          <a routerLink="/login" class="btn big">Log in</a>
-          <button type="button" class="btn big line" [disabled]="busy()" (click)="start()">Start without an account</button>
+          <a routerLink="/login" class="btn big">{{ 'Log in' | t }}</a>
+          <button type="button" class="btn big line" [disabled]="busy()" (click)="start()">{{ 'Start without an account' | t }}</button>
+          <button type="button" class="link lang" [attr.lang]="other" (click)="setLang(other)">{{ other === 'es' ? 'Español' : 'English' }}</button>
         </div>
+        }
       </div>
     </main>
   `,
@@ -37,6 +41,7 @@ import { PlateComponent } from '../../shared/components/ui';
     .venue .strip { font-weight: 900; text-transform: uppercase; letter-spacing: -.03em; line-height: 1; font-size: clamp(26px, 3.1vw, 54px); margin: 0; padding-left: .15em; }
     .venue .note { margin: 0; }
     .acts { padding: 0; }
+    .lang { color: inherit; min-height: 44px; }
     @media (max-width: 980px) {
       .venue { grid-template-columns: 1fr; }
       .stage { flex-direction: column; align-items: start; justify-content: start; padding-top: calc(34px + env(safe-area-inset-top)); }
@@ -48,9 +53,14 @@ import { PlateComponent } from '../../shared/components/ui';
   `,
 })
 export class LandingPage {
+  /** Shown for a moment when the app opens, without the buttons. */
+  readonly splash = input(false);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly busy = signal(false);
+  /** The language the link switches to. */
+  protected readonly other = lang === 'es' ? 'en' : 'es';
+  protected readonly setLang = setLang;
 
   /** Straight in: the data stays on this device until the person signs in. */
   protected async start() {

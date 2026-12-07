@@ -11,10 +11,11 @@ import type { User } from '../../models/user.model';
 import { ErrorComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
 import { apiMessage, fullDate } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
+import { TPipe } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-assignment',
-  imports: [RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent],
+  imports: [TPipe, RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent],
   template: `
     <div class="sheet">
       <app-page-head title="Assignments" [strip]="true" art="halves" note="Give a member a routine." />
@@ -22,29 +23,29 @@ import { ToastService } from '../../shared/services/toast.service';
         <app-plate art="web" />
         <app-error [message]="error()" />
         <div class="say shout">
-          <span>Give</span>
-          <label><span class="sr">Member</span>
+          <span>{{ 'Give' | t }}</span>
+          <label><span class="sr">{{ 'Member' | t }}</span>
             <select class="in" [ngModel]="userId()" (ngModelChange)="onUser($event)" name="user">
-              <option [ngValue]="0" disabled>who?</option>
+              <option [ngValue]="0" disabled>{{ 'who?' | t }}</option>
               @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }}</option> }
             </select></label>
-          <label><span class="sr">Routine</span>
+          <label><span class="sr">{{ 'Routine' | t }}</span>
             <select class="in" [(ngModel)]="routineId" name="routine">
-              <option [ngValue]="0" disabled>which routine?</option>
+              <option [ngValue]="0" disabled>{{ 'which routine?' | t }}</option>
               @for (r of routines(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> }
             </select></label>
         </div>
-        <div class="acts"><button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Assigning' : 'Assign' }}</button></div>
+        <div class="acts"><button class="btn big" [disabled]="submitting()">{{ (submitting() ? 'Assigning' : 'Assign') | t }}</button></div>
       </form>
 
       @if (person(); as p) {
-        <h2 class="shout h2 ttl2">{{ p.name }} has</h2>
+        <h2 class="shout h2 ttl2">{{ '{name} has' | t: { name: p.name } }}</h2>
         <div class="tracks">
           @for (a of assignments(); track a.routineId) {
-            <a class="track" [routerLink]="['/routines', a.routineId]"><span class="ttl name">{{ routineName(a.routineId) }}</span><span class="dots"></span><span class="sub">since {{ fullDate(a.assignedAt) }}</span></a>
-          } @empty { <p class="note" style="padding: 18px 0">No routines yet.</p> }
+            <a class="track" [routerLink]="['/routines', a.routineId]"><span class="ttl name">{{ routineName(a.routineId) }}</span><span class="dots"></span><span class="sub">{{ 'since {date}' | t: { date: fullDate(a.assignedAt) } }}</span></a>
+          } @empty { <p class="note" style="padding: 18px 0">{{ 'No routines yet.' | t }}</p> }
         </div>
-      } @else { <p class="note ttl2">Choose a member to see the routines they already have.</p> }
+      } @else { <p class="note ttl2">{{ 'Choose a member to see the routines they already have.' | t }}</p> }
     </div>
   `,
   styles: `

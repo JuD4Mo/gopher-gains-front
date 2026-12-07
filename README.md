@@ -90,6 +90,15 @@ A member can train without a connection: start and finish sessions, and log, edi
 - *Erase my data* on the account page deletes it and goes back to the start.
 - Keycloak now starts only when someone signs in, or comes back from signing in, or has a saved session. Before, it started on every visit and could hold a phone without a server on a blank screen.
 
+### English and Spanish
+
+The app speaks English and Spanish. It starts in the device's language and can be switched from the home page, the menu or *Account*; switching reloads the app.
+
+- Texts are written in English in the code and go through `t()` (or the `| t` pipe in templates). The English text is the key of the Spanish dictionary, [`core/i18n/es.ts`](src/app/core/i18n/es.ts); a text missing there shows in English. Values go in braces: `t('Log set {n}', { n })`, and `plural(n, '{n} set', '{n} sets')` picks the singular.
+- The shared components (page head, empty state, error, toast, confirm dialog, tabs, figures) translate what they are given, so a page passes plain English.
+- Dates and numbers follow the language. Exercise names and descriptions come from the database and stay in English; muscle groups are translated.
+- To add a text: write it in English with `t`, and add the Spanish line to `es.ts`.
+
 ## Run it
 
 You need **Node.js 24**, the [API](https://github.com/JuD4Mo/gopher-gains) running on `:8080` and Keycloak on `:8081`. The realm it expects is described in the [API README](https://github.com/JuD4Mo/gopher-gains#authentication).
@@ -144,7 +153,7 @@ The icons in `src-tauri/icons` come from `src-tauri/icon-source.svg`: export it 
 
 ## Design
 
-Loud where you look, quiet where you work. The landing and the empty pages shout like a flyer. The pages where you log sets stay out of the way.
+Loud where you look, quiet where you work. The landing and the empty pages shout like a flyer. The pages where you log sets stay out of the way. The landing also greets you for a moment each time the app opens, even when you are already signed in; a tap skips it.
 
 <div align="center">
 <table>
@@ -175,6 +184,7 @@ docs/screenshots/      images of this README
 src/app/
   core/                session, guards, theme and layout
   core/offline/        local database, sync, offline reads and the app without an account
+  core/i18n/           English and Spanish: t(), the t pipe and the Spanish dictionary
   features/            one folder per page
   models/              API types
   services/            API calls

@@ -16,17 +16,18 @@ import type { User } from '../../models/user.model';
 import { ErrorComponent, FindComponent, LoadingComponent, SleeveComponent } from '../../shared/components/ui';
 import { apiMessage } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
+import { TPipe } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-session-form',
-  imports: [RouterLink, FormsModule, ErrorComponent, FindComponent, LoadingComponent, SleeveComponent],
+  imports: [TPipe, RouterLink, FormsModule, ErrorComponent, FindComponent, LoadingComponent, SleeveComponent],
   template: `
     <div class="sheet page">
-      <a routerLink="/sessions" class="back">Back to sessions</a>
-      <h1 class="shout">Pick a routine</h1>
+      <a routerLink="/sessions" class="back">{{ 'Back to sessions' | t }}</a>
+      <h1 class="shout">{{ 'Pick a routine' | t }}</h1>
       <form (ngSubmit)="onSubmit()">
         @if (auth.isAdmin()) {
-          <label class="fld"><span>Who is training</span>
+          <label class="fld"><span>{{ 'Who is training' | t }}</span>
             <select class="in" [(ngModel)]="userId" name="user">
               @for (u of users(); track u.id) { <option [ngValue]="u.id">{{ u.name }} {{ u.lastName }} ({{ u.email }})</option> }
             </select></label>
@@ -34,32 +35,32 @@ import { ToastService } from '../../shared/services/toast.service';
         @if (loading()) { <app-loading /> }
         @else {
           @if (routines().length > 8) { <app-find [query]="query()" placeholder="Search routines" (queryChange)="query.set($event)" /> }
-          <div class="rows" role="group" aria-label="Routine">
+          <div class="rows" role="group" [attr.aria-label]="'Routine' | t">
             @for (r of visible(); track r.id) {
               <button type="button" class="rline" [class.on]="picked() === r.id" [attr.aria-pressed]="picked() === r.id" (click)="pick(r.id)">
                 <app-sleeve [seed]="r.id" [bare]="true" />
                 <span class="what"><span class="name">{{ r.name }}</span><span class="note">{{ r.description }}</span></span>
-                <b class="side">{{ picked() === r.id ? 'Chosen' : r.frequency + ' / week' }}</b>
+                <b class="side">{{ picked() === r.id ? ('Chosen' | t) : ('{n} / week' | t: { n: r.frequency }) }}</b>
               </button>
               @if (picked() === r.id) {
                 <div class="inside">
                   @if (moves(); as list) {
                     @if (list.length) { <ol>@for (m of list; track m.exerciseId) { <li>{{ name(m.exerciseId) }}</li> }</ol> }
-                    @else { <p class="note">This routine has no exercises yet. <a [routerLink]="['/routines', r.id]" class="link">Add some</a> or choose them as you go.</p> }
-                  } @else if (!error()) { <p class="note">Loading its exercises.</p> }
+                    @else { <p class="note">{{ 'This routine has no exercises yet.' | t }} <a [routerLink]="['/routines', r.id]" class="link">{{ 'Add some' | t }}</a> {{ 'or choose them as you go.' | t }}</p> }
+                  } @else if (!error()) { <p class="note">{{ 'Loading its exercises.' | t }}</p> }
                 </div>
               }
-            } @empty { @if (query()) { <p class="note none">No routines found.</p> } }
+            } @empty { @if (query()) { <p class="note none">{{ 'No routines found.' | t }}</p> } }
             <button type="button" class="rline plain" [class.on]="picked() === 0" [attr.aria-pressed]="picked() === 0" (click)="pick(0)">
-              <span class="what"><span class="name">No routine</span><span class="note">Choose the exercises as you go.</span></span>
-              @if (picked() === 0) { <b class="side">Chosen</b> }
+              <span class="what"><span class="name">{{ 'No routine' | t }}</span><span class="note">{{ 'Choose the exercises as you go.' | t }}</span></span>
+              @if (picked() === 0) { <b class="side">{{ 'Chosen' | t }}</b> }
             </button>
           </div>
-          <label class="fld"><span>Session name, optional</span><input class="in" [(ngModel)]="observations" name="obs" [placeholder]="routine()?.name ?? 'Workout session'" /></label>
+          <label class="fld"><span>{{ 'Session name, optional' | t }}</span><input class="in" [(ngModel)]="observations" name="obs" [placeholder]="routine()?.name ?? ('Workout session' | t)" /></label>
         }
         <app-error [message]="error()" />
-        <div class="acts"><button class="btn big" [disabled]="submitting() || loading() || picked() === null">{{ submitting() ? 'Starting' : 'Start session' }}</button><a routerLink="/sessions" class="link">Cancel</a>
-          @if (!loading() && picked() === null) { <span class="note">Pick a routine to start.</span> }</div>
+        <div class="acts"><button class="btn big" [disabled]="submitting() || loading() || picked() === null">{{ (submitting() ? 'Starting' : 'Start session') | t }}</button><a routerLink="/sessions" class="link">{{ 'Cancel' | t }}</a>
+          @if (!loading() && picked() === null) { <span class="note">{{ 'Pick a routine to start.' | t }}</span> }</div>
       </form>
     </div>
   `,

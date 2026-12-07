@@ -13,13 +13,14 @@ import { canEditRoutine } from './can-edit';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent, SleeveComponent } from '../../shared/components/ui';
 import { apiMessage, capital, pad } from '../../shared/format';
+import { TPipe, t, plural } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-routine-detail',
-  imports: [RouterLink, FormsModule, SleeveComponent, LoadingComponent, ErrorComponent, EmptyComponent, ConfirmDialogComponent],
+  imports: [TPipe, RouterLink, FormsModule, SleeveComponent, LoadingComponent, ErrorComponent, EmptyComponent, ConfirmDialogComponent],
   template: `
     <div class="sheet">
-      <a routerLink="/routines" class="back">Back to routines</a>
+      <a routerLink="/routines" class="back">{{ 'Back to routines' | t }}</a>
       @if (loading()) { <app-loading /> }
       @else if (!routine()) { <app-empty title="Not found" [message]="loadError() ?? 'This routine does not exist.'" art="web" /> }
       @else {
@@ -28,8 +29,8 @@ import { apiMessage, capital, pad } from '../../shared/format';
           <div class="cover">
             <app-sleeve [seed]="r.id" [title]="r.name" />
             <p class="desc">{{ r.description }}</p>
-            <p class="note">{{ r.frequency }} {{ r.frequency === 1 ? 'day' : 'days' }} a week. {{ r.type === 'default' ? 'Default' : 'Customized' }} routine.</p>
-            <div class="acts"><a routerLink="/sessions/new" [queryParams]="{ routine: r.id }" class="btn">Start workout</a>@if (canEdit()) { <a [routerLink]="['/routines', r.id, 'edit']" class="link">Edit routine</a> }</div>
+            <p class="note">{{ (r.type === 'default' ? '{days} a week. Default routine.' : '{days} a week. Customized routine.') | t: { days: plural(r.frequency, '{n} day', '{n} days') } }}</p>
+            <div class="acts"><a routerLink="/sessions/new" [queryParams]="{ routine: r.id }" class="btn">{{ 'Start workout' | t }}</a>@if (canEdit()) { <a [routerLink]="['/routines', r.id, 'edit']" class="link">{{ 'Edit routine' | t }}</a> }</div>
           </div>
           <div>
             <h1 class="shout ttl1">{{ r.name }}</h1>
@@ -38,34 +39,34 @@ import { apiMessage, capital, pad } from '../../shared/format';
               @for (re of moves(); track re.exerciseId) {
                 <li class="track">
                   <span class="num step">{{ re.stepNumber }}</span>
-                  <span class="ttl name">{{ byId()[re.exerciseId]?.name ?? 'Exercise ' + re.exerciseId }}</span>
+                  <span class="ttl name">{{ byId()[re.exerciseId]?.name ?? ('Exercise {n}' | t: { n: re.exerciseId }) }}</span>
                   <span class="sub">{{ capital(byId()[re.exerciseId]?.muscleGroup ?? '') }}</span>
                   <span class="dots"></span>
-                  @if (canEdit()) { <button type="button" class="link bad" (click)="confirmRemove(re)" [attr.aria-label]="'Remove ' + (byId()[re.exerciseId]?.name ?? 'exercise')">Remove</button> }
+                  @if (canEdit()) { <button type="button" class="link bad" (click)="confirmRemove(re)" [attr.aria-label]="'Remove {name}' | t: { name: byId()[re.exerciseId]?.name ?? '' }">{{ 'Remove' | t }}</button> }
                 </li>
-              } @empty { <li class="note" style="padding: 20px 0">No exercises in this routine yet.</li> }
+              } @empty { <li class="note" style="padding: 20px 0">{{ 'No exercises in this routine yet.' | t }}</li> }
             </ol>
             @if (!canEdit()) {}
             @else if (adding()) {
               <form class="add" (ngSubmit)="add()">
                 <div class="which">
                   @if (byId()[newExercise()]; as ex) {
-                    <div class="fld"><span>Exercise</span></div>
-                    <div class="chosen"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span><button #change type="button" class="link" (click)="unchoose()">Change</button></div>
+                    <div class="fld"><span>{{ 'Exercise' | t }}</span></div>
+                    <div class="chosen"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span><button #change type="button" class="link" (click)="unchoose()">{{ 'Change' | t }}</button></div>
                   } @else {
-                    <label class="fld"><span>Exercise</span><input #search class="in" type="search" placeholder="Search by name or muscle" autocomplete="off" [(ngModel)]="query" name="query" (keydown.enter)="$event.preventDefault()" /></label>
-                    <p class="note count" role="status">{{ found().length > max ? 'Showing ' + max + ' of ' + found().length + '. Type to narrow it down.' : found().length + (found().length === 1 ? ' exercise.' : ' exercises.') }}</p>
+                    <label class="fld"><span>{{ 'Exercise' | t }}</span><input #search class="in" type="search" [placeholder]="'Search by name or muscle' | t" autocomplete="off" [(ngModel)]="query" name="query" (keydown.enter)="$event.preventDefault()" /></label>
+                    <p class="note count" role="status">{{ found().length > max ? ('Showing {max} of {n}. Type to narrow it down.' | t: { max: max, n: found().length }) : plural(found().length, '{n} exercise.', '{n} exercises.') }}</p>
                     <div class="opts">
                       @for (ex of shown(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> }
-                      @empty { <p class="note">Try another name.</p> }
+                      @empty { <p class="note">{{ 'Try another name.' | t }}</p> }
                     </div>
                   }
                 </div>
-                <div><label class="fld"><span>Step</span><input class="in" type="number" min="1" [(ngModel)]="newStep" name="step" aria-describedby="step-note" /></label>
-                  <p class="note" id="step-note">The place of this exercise in the routine: 1 goes first. Each number is used once.</p></div>
-                <div class="acts"><button class="btn" [disabled]="!newExercise() || !newStep() || saving()">Add to routine</button><button type="button" class="link" (click)="adding.set(false)">Cancel</button></div>
+                <div><label class="fld"><span>{{ 'Step' | t }}</span><input class="in" type="number" min="1" [(ngModel)]="newStep" name="step" aria-describedby="step-note" /></label>
+                  <p class="note" id="step-note">{{ 'The place of this exercise in the routine: 1 goes first. Each number is used once.' | t }}</p></div>
+                <div class="acts"><button class="btn" [disabled]="!newExercise() || !newStep() || saving()">{{ 'Add to routine' | t }}</button><button type="button" class="link" (click)="adding.set(false)">{{ 'Cancel' | t }}</button></div>
               </form>
-            } @else { <div class="acts" style="padding-top: 22px"><button type="button" class="btn line" (click)="startAdd()">Add exercise</button></div> }
+            } @else { <div class="acts" style="padding-top: 22px"><button type="button" class="btn line" (click)="startAdd()">{{ 'Add exercise' | t }}</button></div> }
           </div>
         </div>
       }
@@ -122,9 +123,10 @@ export class RoutineDetailPage implements OnInit {
   /** Drawing more than a thousand rows would make typing slow. */
   protected readonly max = 30;
   /** Every word must appear, in any order: "press bench" finds "Barbell bench press". */
+  protected readonly plural = plural;
   protected readonly found = computed(() => {
     const words = this.query().toLowerCase().split(/\s+/).filter(Boolean);
-    return this.free().filter((e) => words.every((w) => e.name.toLowerCase().includes(w) || e.muscleGroup.includes(w)));
+    return this.free().filter((e) => words.every((w) => e.name.toLowerCase().includes(w) || e.muscleGroup.includes(w) || capital(e.muscleGroup).toLowerCase().includes(w)));
   });
   protected readonly shown = computed(() => this.found().slice(0, this.max));
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('search');
@@ -186,7 +188,7 @@ export class RoutineDetailPage implements OnInit {
   protected confirmRemove(re: RoutineExercise) {
     this.dialog().open({
       title: 'Remove it?',
-      message: `${this.byId()[re.exerciseId]?.name ?? 'This exercise'} leaves the routine. Sets already logged stay.`,
+      message: t('{name} leaves the routine. Sets already logged stay.', { name: this.byId()[re.exerciseId]?.name ?? t('This exercise') }),
       confirmText: 'Remove',
       onConfirm: () => this.routineExerciseService.remove(this.id, re.exerciseId).subscribe({
         next: () => this.reload(),

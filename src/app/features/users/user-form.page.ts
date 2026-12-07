@@ -5,26 +5,27 @@ import { UserService } from '../../services/user.service';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
 import { apiMessage } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
+import { TPipe } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-user-form',
-  imports: [RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, LoadingComponent],
+  imports: [TPipe, RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, LoadingComponent],
   template: `
     <div class="sheet">
-      <a routerLink="/users" class="back">Back to users</a>
+      <a routerLink="/users" class="back">{{ 'Back to users' | t }}</a>
       <app-page-head [title]="isEdit() ? 'Edit user' : 'New user'" />
       @if (loading()) { <app-loading /> }
       @else {
         <form class="form" (ngSubmit)="onSubmit()">
           <div class="body">
             <app-error [message]="error()" />
-            <label class="fld"><span>First name</span><input class="in" [(ngModel)]="name" name="name" autocomplete="off" /></label>
-            <label class="fld"><span>Last name</span><input class="in" [(ngModel)]="lastName" name="lastName" autocomplete="off" /></label>
-            <label class="fld"><span>Email</span><input class="in" type="email" [(ngModel)]="email" name="email" autocomplete="off" /></label>
-            @if (!isEdit()) { <label class="fld"><span>Temporary password, at least 8 characters</span><input class="in" type="password" [(ngModel)]="password" name="password" autocomplete="new-password" /></label> }
+            <label class="fld"><span>{{ 'First name' | t }}</span><input class="in" [(ngModel)]="name" name="name" autocomplete="off" /></label>
+            <label class="fld"><span>{{ 'Last name' | t }}</span><input class="in" [(ngModel)]="lastName" name="lastName" autocomplete="off" /></label>
+            <label class="fld"><span>{{ 'Email' | t }}</span><input class="in" type="email" [(ngModel)]="email" name="email" autocomplete="off" /></label>
+            @if (!isEdit()) { <label class="fld"><span>{{ 'Temporary password, at least 8 characters' | t }}</span><input class="in" type="password" [(ngModel)]="password" name="password" autocomplete="new-password" /></label> }
             <div class="acts">
-              <button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create user' }}</button>
-              <a routerLink="/users" class="link">Cancel</a>
+              <button class="btn big" [disabled]="submitting()">{{ (submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create user') | t }}</button>
+              <a routerLink="/users" class="link">{{ 'Cancel' | t }}</a>
             </div>
           </div>
           <app-plate art="cat" />

@@ -11,13 +11,14 @@ import type { ExerciseSet } from '../../models/exercise-set.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
 import { number } from '../../shared/format';
 import { catchError, of, forkJoin } from 'rxjs';
+import { TPipe, locale } from '../../core/i18n/i18n';
 
 interface WeekBar { label: string; volume: number; pct: number; }
 interface RecordRow { name: string; weight: string; date: string; oneRm: number; }
 
 @Component({
   selector: 'app-progress',
-  imports: [RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent],
+  imports: [TPipe, RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent],
   template: `
     <div class="sheet">
       <app-page-head title="Progress" [strip]="true" art="bars" note="Every set you logged." />
@@ -31,20 +32,20 @@ interface RecordRow { name: string; weight: string; date: string; oneRm: number;
           <app-figure label="Longest run" [value]="bestStreak()" [unit]="bestStreak() === 1 ? 'week' : 'weeks'" />
         </div>
         @if (weeks().length === 0) {
-          <app-empty title="No volume yet" message="Log sets and each week becomes a bar." art="bell"><a routerLink="/sessions/new" class="btn">Start workout</a></app-empty>
+          <app-empty title="No volume yet" message="Log sets and each week becomes a bar." art="bell"><a routerLink="/sessions/new" class="btn">{{ 'Start workout' | t }}</a></app-empty>
         } @else {
           <section class="split">
             <div>
-              <h2 class="shout h2">Weight per week</h2>
+              <h2 class="shout h2">{{ 'Weight per week' | t }}</h2>
               <ol class="bars">
                 @for (w of weeks(); track w.label; let last = $last) {
                   <li><b>{{ fmt(w.volume) }}</b><i [class.last]="last" [style.height.%]="w.pct"></i><span class="note">{{ w.label }}</span></li>
                 }
               </ol>
-              <p class="note">Kilos times reps. The date is the Monday of each week.</p>
+              <p class="note">{{ 'Kilos times reps. The date is the Monday of each week.' | t }}</p>
             </div>
             <div>
-              <h2 class="shout h2">Best sets</h2>
+              <h2 class="shout h2">{{ 'Best sets' | t }}</h2>
               <div class="tracks">
                 @for (r of records(); track r.name) {
                   <div class="track"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="rec"><span class="val">{{ r.weight }}</span><span class="sub">1RM {{ r.oneRm }} kg · {{ r.date }}</span></span></div>
@@ -194,7 +195,7 @@ export class ProgressPage implements OnInit {
         weight: `${best.weight} kg × ${best.repetitions}`,
         oneRm: Math.round(best1RM * 10) / 10,
         date: date && !isNaN(date.getTime())
-          ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+          ? date.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
           : '—',
       });
     }
@@ -223,5 +224,5 @@ function weekLabel(key: string): string {
   const [year, week] = key.split('-').map(Number);
   const jan4 = new Date(year, 0, 4);
   const monday = new Date(year, 0, 4 - ((jan4.getDay() + 6) % 7) + (week - 1) * 7);
-  return monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return monday.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }

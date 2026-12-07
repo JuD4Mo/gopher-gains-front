@@ -18,33 +18,34 @@ import { EmptyComponent, ErrorComponent, LoadingComponent } from '../../shared/c
 import { apiMessage, capital, fullDate, number, pad, weekday } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
 import { SetEntryComponent, type SetValues } from './set-entry.component';
+import { TPipe, locale, t, plural } from '../../core/i18n/i18n';
 
 interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[]; }
 
 @Component({
   selector: 'app-session-detail',
-  imports: [FormsModule, RouterLink, LoadingComponent, ErrorComponent, EmptyComponent, ConfirmDialogComponent, SetEntryComponent],
+  imports: [TPipe, FormsModule, RouterLink, LoadingComponent, ErrorComponent, EmptyComponent, ConfirmDialogComponent, SetEntryComponent],
   template: `
     <div class="sheet" [class.resting]="restLeft() !== null || restOver()">
-      <a routerLink="/sessions" class="back">Exit workout</a>
+      <a routerLink="/sessions" class="back">{{ 'Exit workout' | t }}</a>
       @if (loading()) { <app-loading /> }
       @else if (!session()) { <app-empty title="Not found" [message]="loadError() ?? 'This session does not exist.'" art="web" /> }
       @else {
         @let s = session()!;
         <header class="top">
           <div>
-            <p class="note">{{ weekday(s.startTime) }}, {{ fullDate(s.startTime) }}@if (position(); as p) {. Session {{ p }}}</p>
-            <h1 class="shout" [class.long]="(s.observations ?? '').length > 18">{{ s.observations || 'Workout session' }}</h1>
+            <p class="note">{{ weekday(s.startTime) }}, {{ fullDate(s.startTime) }}@if (position(); as p) {. {{ 'Session {n}' | t: { n: p } }}}</p>
+            <h1 class="shout" [class.long]="(s.observations || ('Workout session' | t)).length > 18">{{ s.observations || ('Workout session' | t) }}</h1>
           </div>
           <div class="clock">
-            <span class="note">@if (s.status === 'in_progress') { <span class="live">Open</span> } @else { Finished }</span>
+            <span class="note">@if (s.status === 'in_progress') { <span class="live">{{ 'Open' | t }}</span> } @else { {{ 'Finished' | t }} }</span>
             <span class="num">{{ elapsed() }}</span>
           </div>
         </header>
 
-        <div class="tally note"><span>{{ sets().length }} {{ sets().length === 1 ? 'set' : 'sets' }}</span><span>{{ logged() }} {{ logged() === 1 ? 'exercise' : 'exercises' }}</span><span>{{ num(volume()) }} kg moved</span>@if (planned().length) { <span>Routine: {{ filled() }} of {{ planned().length }} exercises filled</span> }</div>
+        <div class="tally note"><span>{{ plural(sets().length, '{n} set', '{n} sets') }}</span><span>{{ plural(logged(), '{n} exercise', '{n} exercises') }}</span><span>{{ '{n} kg moved' | t: { n: num(volume()) } }}</span>@if (planned().length) { <span>{{ 'Routine: {done} of {n} exercises filled' | t: { done: filled(), n: planned().length } }}</span> }</div>
         <app-error [message]="error()" />
-        @if (!open()) { <p class="note locked">This session is finished, so its sets are a record and cannot change. You can still edit the notes.</p> }
+        @if (!open()) { <p class="note locked">{{ 'This session is finished, so its sets are a record and cannot change. You can still edit the notes.' | t }}</p> }
 
         @for (b of blocks(); track b.id; let i = $index) {
           <section class="ex" [id]="'ex' + b.id">
@@ -52,21 +53,21 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
               <button type="button" class="tog" [attr.aria-expanded]="!closed().has(b.id)" (click)="toggle(b.id)">
                 <span class="note">{{ pad(i + 1) }}</span><span class="name">{{ b.name }}</span><span class="muscle">{{ capital(b.muscle) }}</span>
               </button>
-              @if (b.sets.length && open()) { <button type="button" class="link bad" (click)="confirmDeleteExercise(b)" [attr.aria-label]="'Delete all sets of ' + b.name">Delete all</button> }
+              @if (b.sets.length && open()) { <button type="button" class="link bad" (click)="confirmDeleteExercise(b)" [attr.aria-label]="'Delete all sets of {name}' | t: { name: b.name }">{{ 'Delete all' | t }}</button> }
             </div>
-            @if (open() && !closed().has(b.id)) { @if (lastTime()[b.id]; as lt) { <p class="note last">Last time, {{ lt.date }}: {{ lt.text }}</p> } }
+            @if (open() && !closed().has(b.id)) { @if (lastTime()[b.id]; as lt) { <p class="note last">{{ 'Last time, {date}: {sets}' | t: { date: lt.date, sets: lt.text } }}</p> } }
             @if (!closed().has(b.id)) {
               @if (b.sets.length) {
                 <table>
-                  <thead class="note"><tr><th scope="col">Set</th><th scope="col">Weight</th><th scope="col">Reps</th><th scope="col">Effort</th>@if (open()) { <th><span class="sr">Actions</span></th> }</tr></thead>
+                  <thead class="note"><tr><th scope="col">{{ 'Set' | t }}</th><th scope="col">{{ 'Weight' | t }}</th><th scope="col">{{ 'Reps' | t }}</th><th scope="col">{{ 'Effort' | t }}</th>@if (open()) { <th><span class="sr">{{ 'Actions' | t }}</span></th> }</tr></thead>
                   <tbody>
                     @for (set of b.sets; track set.id) {
                       @if (editing()?.id === set.id) {
                         <tr><td colspan="5" class="full"><app-set-entry label="Save set" [start]="editStart()" [busy]="busy()" (saved)="saveEdit($event)" (cancel)="editing.set(null)" /></td></tr>
                       } @else {
                         <tr>
-                          <td class="note">{{ set.stepNumber }}</td><td class="num">{{ set.weight }}<small>kg</small></td><td class="num">{{ set.repetitions }}</td><td class="num" [class.failed]="set.toFailure">@if (set.toFailure) { Failure } @else { <small class="sc">{{ scaleOf(set.effortScale) }}</small>{{ convert(scaleOf(set.effortScale), set.rir) }} }</td>
-                          @if (open()) { <td class="do"><button type="button" class="link" (click)="startEdit(set)" [attr.aria-label]="'Edit set ' + set.stepNumber">Edit</button><button type="button" class="link bad" (click)="confirmDeleteSet(b, set)" [attr.aria-label]="'Delete set ' + set.stepNumber">Delete</button></td> }
+                          <td class="note">{{ set.stepNumber }}</td><td class="num">{{ set.weight }}<small>kg</small></td><td class="num">{{ set.repetitions }}</td><td class="num" [class.failed]="set.toFailure">@if (set.toFailure) { {{ 'Failure' | t }} } @else { <small class="sc">{{ scaleOf(set.effortScale) }}</small>{{ convert(scaleOf(set.effortScale), set.rir) }} }</td>
+                          @if (open()) { <td class="do"><button type="button" class="link" (click)="startEdit(set)" [attr.aria-label]="'Edit set {n}' | t: { n: set.stepNumber }">{{ 'Edit' | t }}</button><button type="button" class="link bad" (click)="confirmDeleteSet(b, set)" [attr.aria-label]="'Delete set {n}' | t: { n: set.stepNumber }">{{ 'Delete' | t }}</button></td> }
                         </tr>
                       }
                     }
@@ -75,43 +76,43 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
               }
               @if (adding() === b.id) { <app-set-entry [start]="addStart()" [busy]="busy()" (saved)="addSet($event)" (cancel)="adding.set(0)" /> }
               @else if (open()) {
-                <div class="acts"><button type="button" class="btn line plus" (click)="startAdd(b.id)">Log set {{ nextStep(b.id) }}</button>
-                  @if (s.status === 'in_progress' && b.id === lastLogged()) { @if (nextBlock(); as n) { <button type="button" class="btn plus" (click)="goTo(n.id)">Next: {{ n.name }}</button> } }</div>
+                <div class="acts"><button type="button" class="btn line plus" (click)="startAdd(b.id)">{{ 'Log set {n}' | t: { n: nextStep(b.id) } }}</button>
+                  @if (s.status === 'in_progress' && b.id === lastLogged()) { @if (nextBlock(); as n) { <button type="button" class="btn plus" (click)="goTo(n.id)">{{ 'Next: {name}' | t: { name: n.name } }}</button> } }</div>
               }
             }
           </section>
         } @empty {
-          @if (open()) { <app-empty title="Nothing yet" message="Choose an exercise and log the first set." art="bell"><button type="button" class="btn big" (click)="openChoose()">Choose exercise</button></app-empty> }
+          @if (open()) { <app-empty title="Nothing yet" message="Choose an exercise and log the first set." art="bell"><button type="button" class="btn big" (click)="openChoose()">{{ 'Choose exercise' | t }}</button></app-empty> }
           @else { <app-empty title="Nothing logged" message="This session ended without sets." art="bell" /> }
         }
 
         @if (choosing()) {
           <section class="choose">
-            <div class="between"><h2 class="shout h2">Which one</h2><button type="button" class="link" (click)="choosing.set(false)">Cancel</button></div>
-            <input class="in" type="search" placeholder="Type to filter" aria-label="Filter exercises" [(ngModel)]="filter" />
-            <div class="opts">@for (ex of options(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> } @empty { <p class="note">No exercises found.</p> }</div>
+            <div class="between"><h2 class="shout h2">{{ 'Which one' | t }}</h2><button type="button" class="link" (click)="choosing.set(false)">{{ 'Cancel' | t }}</button></div>
+            <input class="in" type="search" [placeholder]="'Type to filter' | t" [attr.aria-label]="'Filter exercises' | t" [(ngModel)]="filter" />
+            <div class="opts">@for (ex of options(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> } @empty { <p class="note">{{ 'No exercises found.' | t }}</p> }</div>
           </section>
         } @else if (blocks().length && s.status === 'in_progress') {
-          <div class="acts more"><button type="button" class="btn big" (click)="openChoose()">Another exercise</button></div>
+          <div class="acts more"><button type="button" class="btn big" (click)="openChoose()">{{ 'Another exercise' | t }}</button></div>
         }
 
         <section class="end">
-          <label class="fld"><span>Notes, saved when you leave the box</span><textarea class="in" rows="3" placeholder="How did it feel?" [(ngModel)]="notes" (blur)="saveNotes()"></textarea></label>
+          <label class="fld"><span>{{ 'Notes, saved when you leave the box' | t }}</span><textarea class="in" rows="3" [placeholder]="'How did it feel?' | t" [(ngModel)]="notes" (blur)="saveNotes()"></textarea></label>
           <div>
-            <span class="lab">Energy, kept on this screen only</span>
+            <span class="lab">{{ 'Energy, kept on this screen only' | t }}</span>
             <div class="pick">@for (n of [1, 2, 3, 4, 5]; track n) { <label><input type="radio" name="energy" [checked]="energy() === n" (change)="energy.set(n)" /><span>{{ n }}</span></label> }</div>
           </div>
-          @if (s.status === 'in_progress') { <button type="button" class="btn big wide" [disabled]="busy()" (click)="finish()">Finish workout</button> }
+          @if (s.status === 'in_progress') { <button type="button" class="btn big wide" [disabled]="busy()" (click)="finish()">{{ 'Finish workout' | t }}</button> }
         </section>
       }
     </div>
     @if (restLeft() !== null) {
       <div class="rest on-field" role="timer" aria-live="off">
-        <span class="note">Rest</span><span class="num">{{ clock(restLeft()!) }}</span>
-        <button type="button" (click)="restBy(-15)" aria-label="15 seconds less">−15</button><button type="button" (click)="restBy(15)" aria-label="15 seconds more">+15</button><button type="button" class="stop" (click)="restEnd.set(null)">Skip</button>
+        <span class="note">{{ 'Rest' | t }}</span><span class="num">{{ clock(restLeft()!) }}</span>
+        <button type="button" (click)="restBy(-15)" [attr.aria-label]="'15 seconds less' | t">−15</button><button type="button" (click)="restBy(15)" [attr.aria-label]="'15 seconds more' | t">+15</button><button type="button" class="stop" (click)="restEnd.set(null)">{{ 'Skip' | t }}</button>
       </div>
     } @else if (restOver()) {
-      <div class="rest on-field over" role="status"><span class="num">Rest over</span><span class="note">Next set when you are ready.</span></div>
+      <div class="rest on-field over" role="status"><span class="num">{{ 'Rest over' | t }}</span><span class="note">{{ 'Next set when you are ready.' | t }}</span></div>
     }
     <app-confirm-dialog />
   `,
@@ -132,7 +133,8 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
     .tog:hover .name { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: fixed; }
     /* Same column widths in every table, so the numbers line up from one exercise to the next. */
-    th:nth-child(1) { width: 9%; } th:nth-child(2) { width: 30%; } th:nth-child(3) { width: 18%; } th:nth-child(4) { width: 25%; }
+    th:nth-child(1) { width: 15%; } th:nth-child(2) { width: 25%; } th:nth-child(3) { width: 17%; } th:nth-child(4) { width: 25%; }
+    th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     th { text-align: left; font-weight: 400; padding: 2px 0; }
     td { border-top: 1px solid var(--hair); padding: 9px 0; vertical-align: middle; }
     td.num { font-size: clamp(34px, 3.6vw, 54px); }
@@ -156,14 +158,14 @@ interface Block { id: number; name: string; muscle: string; sets: ExerciseSet[];
     /* Room at the end of the page, so the timer never hides the last button. */
     .sheet.resting { padding-bottom: 96px; }
     .rest.over { flex-direction: column; align-items: flex-start; gap: 0; padding: 12px 18px; }
-    @media (max-width: 1080px) { .rest { left: 10px; right: 10px; bottom: calc(68px + env(safe-area-inset-bottom)); } .rest .num { margin-right: auto; } }
+    @media (max-width: 1080px) { .rest { left: 10px; right: 10px; bottom: calc(68px + env(safe-area-inset-bottom)); gap: 6px 8px; padding-left: 14px; } .rest .num { margin-right: auto; min-width: 0; } }
     @media (max-width: 860px) { .top, .end { grid-template-columns: 1fr; } .clock { justify-items: start; } }
     @media (max-width: 520px) {
       .do .link { display: block; margin-left: auto !important; min-height: 44px; }
       /* A short header, so the first exercise shows without scrolling. */
       .top { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 12px 0 14px; }
       .top .note { font-size: 13px; }
-      h1, h1.long { font-size: 40px; padding-top: 4px; }
+      h1 { font-size: 40px; padding-top: 4px; } h1.long { font-size: clamp(26px, 8.4vw, 40px); overflow-wrap: normal; }
       .clock { justify-items: end; }
       .clock .num { font-size: 30px; }
       .tally { gap: 2px 16px; padding: 8px 0; margin-bottom: 12px; font-size: 13px; }
@@ -214,6 +216,7 @@ export class SessionDetailPage implements OnInit {
   protected readonly editStart = signal<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false, scale: 'RIR' });
   protected readonly energy = signal(0);
   protected readonly notes = signal('');
+  protected readonly plural = plural;
   private readonly now = signal(Date.now());
   /** Sets of the previous session with each exercise, for "Last time" and the first set of today. */
   private readonly history = signal<Record<number, ExerciseSet[]>>({});
@@ -223,7 +226,7 @@ export class SessionDetailPage implements OnInit {
     for (const [id, sets] of Object.entries(this.history())) {
       if (!sets.length) continue;
       out[+id] = {
-        date: new Date(sets[0].createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        date: new Date(sets[0].createdAt).toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
         text: sets.map((s) => `${s.weight} kg × ${s.repetitions}`).join(' · '),
       };
     }
@@ -283,7 +286,7 @@ export class SessionDetailPage implements OnInit {
     const ids = this.allSessions().filter((s) => s.userId === this.session()?.userId)
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()).map((s) => s.id);
     const i = ids.indexOf(this.session()?.id ?? 0);
-    return i < 0 ? '' : `${i + 1} of ${ids.length}`;
+    return i < 0 ? '' : t('{n} of {total}', { n: i + 1, total: ids.length });
   });
 
   protected readonly elapsed = computed(() => {
@@ -460,14 +463,14 @@ export class SessionDetailPage implements OnInit {
 
   protected confirmDeleteSet(b: Block, set: ExerciseSet) {
     this.dialog().open({
-      title: 'Delete set?', message: `Set ${set.stepNumber} of ${b.name}, ${set.weight} kg for ${set.repetitions}.`, confirmText: 'Delete set',
+      title: 'Delete set?', message: t('Set {n} of {name}, {weight} kg for {reps}.', { n: set.stepNumber, name: b.name, weight: set.weight, reps: set.repetitions }), confirmText: 'Delete set',
       onConfirm: () => this.setService.delete(set.id).subscribe({ next: () => { this.toast.show('Set deleted'); this.loadSets(); }, error: this.fail }),
     });
   }
 
   protected confirmDeleteExercise(b: Block) {
     this.dialog().open({
-      title: 'Delete all?', message: `All ${b.sets.length} sets of ${b.name} in this session will be deleted.`, confirmText: 'Delete sets',
+      title: 'Delete all?', message: t('All {n} sets of {name} in this session will be deleted.', { n: b.sets.length, name: b.name }), confirmText: 'Delete sets',
       onConfirm: () => from(b.sets).pipe(concatMap((s) => this.setService.delete(s.id)), last()).subscribe({
         next: () => { this.extra.update((x) => x.filter((i) => i !== b.id)); this.toast.show('Exercise removed'); this.loadSets(); },
         error: (err) => { this.fail(err); this.loadSets(); },

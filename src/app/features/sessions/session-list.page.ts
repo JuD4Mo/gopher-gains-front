@@ -13,13 +13,14 @@ import { EmptyComponent, ErrorComponent, LoadingComponent, PageHeadComponent, Ta
 import { apiMessage, dayLabel, minutesOf } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
 import { SessionCalendarComponent, thisMonth } from './session-calendar.component';
+import { TPipe, t, plural } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-session-list',
-  imports: [RouterLink, PageHeadComponent, TabsComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent, ConfirmDialogComponent, SessionCalendarComponent],
+  imports: [TPipe, RouterLink, PageHeadComponent, TabsComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent, ConfirmDialogComponent, SessionCalendarComponent],
   template: `
     <div class="sheet">
-      <app-page-head title="Sessions" art="peaks" [note]="total() + (total() === 1 ? ' session.' : ' sessions.')"><a routerLink="/sessions/new" class="btn">New session</a></app-page-head>
+      <app-page-head title="Sessions" art="peaks" [note]="plural(total(), '{n} session.', '{n} sessions.')"><a routerLink="/sessions/new" class="btn">{{ 'New session' | t }}</a></app-page-head>
       <div class="bar"><app-tabs label="View" [options]="views" [selected]="view()" (selectedChange)="go($event, month())" /><app-tabs label="Status" [options]="statuses" [selected]="status()" (selectedChange)="onStatus($event)" /></div>
       <app-error [message]="error()" />
       @if (view() === 'Calendar') {
@@ -27,7 +28,7 @@ import { SessionCalendarComponent, thisMonth } from './session-calendar.componen
       }
       @else if (loading()) { <app-loading /> }
       @else if (sessions().length === 0 && !error()) {
-        <app-empty title="No dates" [message]="status() === 'All' ? 'Start a workout to put the first one up.' : 'No sessions with this status.'" art="devil"><a routerLink="/sessions/new" class="btn">New session</a></app-empty>
+        <app-empty title="No dates" [message]="status() === 'All' ? 'Start a workout to put the first one up.' : 'No sessions with this status.'" art="devil"><a routerLink="/sessions/new" class="btn">{{ 'New session' | t }}</a></app-empty>
       } @else {
         <div class="gigs">
           @for (s of sessions(); track s.id) {
@@ -35,13 +36,13 @@ import { SessionCalendarComponent, thisMonth } from './session-calendar.componen
               <a [routerLink]="['/sessions', s.id]">
                 <span class="day">{{ dayLabel(s.startTime) }}</span>
                 <span class="what">{{ short(s.observations) }}</span>
-                @if (auth.isAdmin()) { <span class="who">{{ names()[s.userId] ?? 'User ' + s.userId }}</span> }
+                @if (auth.isAdmin()) { <span class="who">{{ names()[s.userId] ?? ('User {n}' | t: { n: s.userId }) }}</span> }
                 <span class="how">
-                  @if (s.status === 'in_progress') { <span class="live">Open</span> }
-                  @else if (mins(s.startTime, s.endTime); as m) { {{ m }} min } @else { Finished }
+                  @if (s.status === 'in_progress') { <span class="live">{{ 'Open' | t }}</span> }
+                  @else if (mins(s.startTime, s.endTime); as m) { {{ m }} min } @else { {{ 'Finished' | t }} }
                 </span>
               </a>
-              <button type="button" class="link bad" (click)="confirmDelete(s)" [attr.aria-label]="'Delete ' + (s.observations || 'workout session')">Delete</button>
+              <button type="button" class="link bad" (click)="confirmDelete(s)" [attr.aria-label]="'Delete {name}' | t: { name: short(s.observations) }">{{ 'Delete' | t }}</button>
             </article>
           }
         </div>
@@ -78,9 +79,10 @@ export class SessionListPage implements OnInit {
   protected readonly dayLabel = dayLabel;
   protected readonly mins = minutesOf;
   protected short(text: string | null): string {
-    if (!text) return 'Workout session';
+    if (!text) return t('Workout session');
     return text.length > 80 ? text.slice(0, 78).trimEnd() + '…' : text;
   }
+  protected readonly plural = plural;
   protected readonly views = ['List', 'Calendar'];
   /** In the address, so going back from a session returns to the same month. */
   private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
@@ -129,7 +131,7 @@ export class SessionListPage implements OnInit {
   protected confirmDelete(s: WorkoutSession) {
     this.dialog().open({
       title: 'Delete it?',
-      message: `"${s.observations || 'Workout session'}" and all its sets will be deleted. This cannot be undone.`,
+      message: t('"{name}" and all its sets will be deleted. This cannot be undone.', { name: s.observations || t('Workout session') }),
       confirmText: 'Delete session',
       onConfirm: () => this.sessionService.delete(s.id).subscribe({
         next: () => { this.toast.show('Session deleted'); this.version.update((v) => v + 1); this.load(); },

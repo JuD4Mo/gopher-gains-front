@@ -8,13 +8,14 @@ import type { CreateExerciseDto, OneRepMax } from '../../models/exercise.model';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, type Art } from '../../shared/components/ui';
 import { apiMessage, capital } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
+import { TPipe, locale } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-exercise-form',
-  imports: [RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, LoadingComponent],
+  imports: [TPipe, RouterLink, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, LoadingComponent],
   template: `
     <div class="sheet">
-      <a routerLink="/exercises" class="back">Back to exercises</a>
+      <a routerLink="/exercises" class="back">{{ 'Back to exercises' | t }}</a>
       <app-page-head [title]="!auth.isAdmin() ? name() || 'Exercise' : isEdit() ? 'Edit exercise' : 'New exercise'" />
       @if (loading()) { <app-loading /> }
       @else if (!auth.isAdmin()) {
@@ -22,21 +23,21 @@ import { ToastService } from '../../shared/services/toast.service';
         <div class="form">
           <div class="body read">
             <span class="tag">{{ capital(muscle()) }}</span>
-            <section class="rm" aria-label="Estimated one-rep max">
+            <section class="rm" [attr.aria-label]="'Estimated one-rep max' | t">
               @if (oneRm(); as r) {
-                <p class="note">Your estimated 1RM</p>
+                <p class="note">{{ 'Your estimated 1RM' | t }}</p>
                 <p class="num big">{{ r.oneRm }}<small>kg</small></p>
-                <p class="note">From {{ r.weight }} kg × {{ r.repetitions }} on {{ day(r.date) }}. Uses your best set of 1 to 12 reps in the 4 weeks before you last did this exercise.</p>
+                <p class="note">{{ 'From {weight} kg × {reps} on {day}. Uses your best set of 1 to 12 reps in the 4 weeks before you last did this exercise.' | t: { weight: r.weight, reps: r.repetitions, day: day(r.date) } }}</p>
               } @else if (rmChecked()) {
-                <p class="note">Your estimated 1RM shows up here after you log a set of 1 to 12 reps.</p>
+                <p class="note">{{ 'Your estimated 1RM shows up here after you log a set of 1 to 12 reps.' | t }}</p>
               }
             </section>
             @if (facts(); as f) {
               <dl class="facts">
-                @for (row of f; track row.label) { <div><dt>{{ row.label }}</dt><dd>{{ row.text }}</dd></div> }
+                @for (row of f; track row.label) { <div><dt>{{ row.label | t }}</dt><dd>{{ row.text }}</dd></div> }
               </dl>
             } @else { <p class="what">{{ description() }}</p> }
-            <h2 class="shout h2">How to do it well</h2>
+            <h2 class="shout h2">{{ 'How to do it well' | t }}</h2>
             <p class="what">{{ tip() }}</p>
           </div>
           <app-plate [art]="plate()" />
@@ -45,19 +46,19 @@ import { ToastService } from '../../shared/services/toast.service';
         <form class="form" (ngSubmit)="onSubmit()">
           <div class="body">
             <app-error [message]="error()" />
-            <label class="fld"><span>Name</span><input class="in" [(ngModel)]="name" name="name" maxlength="100" /></label>
-            <fieldset><legend>Muscle group</legend>
+            <label class="fld"><span>{{ 'Name' | t }}</span><input class="in" [(ngModel)]="name" name="name" maxlength="100" /></label>
+            <fieldset><legend>{{ 'Muscle group' | t }}</legend>
               <div class="pick">
                 @for (m of muscles; track m) {
                   <label><input type="radio" name="muscle" [value]="m" [checked]="muscle() === m" (change)="muscle.set(m)" /><span>{{ capital(m) }}</span></label>
                 }
               </div>
             </fieldset>
-            <label class="fld"><span>Description</span><textarea class="in" rows="3" [(ngModel)]="description" name="description"></textarea></label>
-            <label class="fld"><span>How to do it well</span><textarea class="in" rows="3" [(ngModel)]="tip" name="tip"></textarea></label>
+            <label class="fld"><span>{{ 'Description' | t }}</span><textarea class="in" rows="3" [(ngModel)]="description" name="description"></textarea></label>
+            <label class="fld"><span>{{ 'How to do it well' | t }}</span><textarea class="in" rows="3" [(ngModel)]="tip" name="tip"></textarea></label>
             <div class="acts">
-              <button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create exercise' }}</button>
-              <a routerLink="/exercises" class="link">Cancel</a>
+              <button class="btn big" [disabled]="submitting()">{{ (submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create exercise') | t }}</button>
+              <a routerLink="/exercises" class="link">{{ 'Cancel' | t }}</a>
             </div>
           </div>
           <app-plate art="bell" />
@@ -104,7 +105,7 @@ export class ExerciseFormPage implements OnInit {
   protected readonly plate = signal<Art>('bell');
   protected readonly oneRm = signal<OneRepMax | null>(null);
   protected readonly rmChecked = signal(false);
-  protected day(iso: string): string { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+  protected day(iso: string): string { return new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' }); }
 
   /** The catalog writes "Target: x. Equipment: y. Also works: z." Shown as rows; any other text stays as it is. */
   protected readonly facts = computed(() => {

@@ -1,10 +1,11 @@
 import { Injectable, signal } from '@angular/core';
 import type { User } from '../../models/user.model';
+import { t } from '../i18n/i18n';
 
 const FLAG = 'gg_guest';
 
 /** The person using the app without an account. Not a real user id, so it never meets one from the API. */
-export const GUEST: User = { id: -1, name: 'Guest', lastName: '', email: '', role: 'user', createdAt: '', updatedAt: '' };
+export const GUEST: User = { id: -1, name: t('Guest'), lastName: '', email: '', role: 'user', createdAt: '', updatedAt: '' };
 
 /**
  * Using the app without an account: everything stays on this device until

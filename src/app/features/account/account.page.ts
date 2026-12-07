@@ -6,10 +6,11 @@ import { UserService } from '../../services/user.service';
 import { ErrorComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
 import { apiMessage } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
+import { TPipe, lang, setLang } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-account',
-  imports: [FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, ConfirmDialogComponent],
+  imports: [TPipe, FormsModule, PageHeadComponent, PlateComponent, ErrorComponent, ConfirmDialogComponent],
   template: `
     <div class="sheet">
       <app-page-head title="Account" art="halves" />
@@ -17,18 +18,18 @@ import { ToastService } from '../../shared/services/toast.service';
       @if (auth.guest()) {
         <div class="form">
           <div class="body">
-            <div class="fld"><span>Without an account</span>
-              <p class="mail">Everything you log is only on this device.</p>
-              <p class="note">Sign in or create an account to keep it safe and use it on your other devices. What you did here moves to the account.</p>
+            <div class="fld"><span>{{ 'Without an account' | t }}</span>
+              <p class="mail">{{ 'Everything you log is only on this device.' | t }}</p>
+              <p class="note">{{ 'Sign in or create an account to keep it safe and use it on your other devices. What you did here moves to the account.' | t }}</p>
             </div>
             <div class="acts">
-              <button type="button" class="btn big" [disabled]="busy()" (click)="enter('login')">Log in</button>
-              <button type="button" class="btn big line" [disabled]="busy()" (click)="enter('register')">Create account</button>
+              <button type="button" class="btn big" [disabled]="busy()" (click)="enter('login')">{{ 'Log in' | t }}</button>
+              <button type="button" class="btn big line" [disabled]="busy()" (click)="enter('register')">{{ 'Create account' | t }}</button>
             </div>
             <div class="pass">
-              <h2 class="shout h2">This device</h2>
-              <p class="note">Erases your sessions, sets and routines from this device and goes back to the start.</p>
-              <div class="acts"><button type="button" class="btn line" (click)="erase()">Erase my data</button></div>
+              <h2 class="shout h2">{{ 'This device' | t }}</h2>
+              <p class="note">{{ 'Erases your sessions, sets and routines from this device and goes back to the start.' | t }}</p>
+              <div class="acts"><button type="button" class="btn line" (click)="erase()">{{ 'Erase my data' | t }}</button></div>
             </div>
           </div>
           <app-plate art="lunar" />
@@ -37,14 +38,14 @@ import { ToastService } from '../../shared/services/toast.service';
       } @else if (auth.me(); as me) {
         <form class="form" (ngSubmit)="save()">
           <div class="body">
-            <label class="fld"><span>First name</span><input class="in" [(ngModel)]="name" name="name" autocomplete="given-name" maxlength="50" /></label>
-            <label class="fld"><span>Last name</span><input class="in" [(ngModel)]="lastName" name="lastName" autocomplete="family-name" maxlength="50" /></label>
-            <div class="fld"><span>Email</span><p class="mail">{{ me.email }}</p><p class="note">Ask an administrator to change it.</p></div>
-            <div class="acts"><button class="btn big" [disabled]="busy()">{{ busy() ? 'Saving' : 'Save changes' }}</button></div>
+            <label class="fld"><span>{{ 'First name' | t }}</span><input class="in" [(ngModel)]="name" name="name" autocomplete="given-name" maxlength="50" /></label>
+            <label class="fld"><span>{{ 'Last name' | t }}</span><input class="in" [(ngModel)]="lastName" name="lastName" autocomplete="family-name" maxlength="50" /></label>
+            <div class="fld"><span>{{ 'Email' | t }}</span><p class="mail">{{ me.email }}</p><p class="note">{{ 'Ask an administrator to change it.' | t }}</p></div>
+            <div class="acts"><button class="btn big" [disabled]="busy()">{{ (busy() ? 'Saving' : 'Save changes') | t }}</button></div>
             <div class="pass">
-              <h2 class="shout h2">Password</h2>
-              <p class="note">You type your current password first, then the new one.</p>
-              <div class="acts"><button type="button" class="btn line" (click)="password()">Change password</button></div>
+              <h2 class="shout h2">{{ 'Password' | t }}</h2>
+              <p class="note">{{ 'You type your current password first, then the new one.' | t }}</p>
+              <div class="acts"><button type="button" class="btn line" (click)="password()">{{ 'Change password' | t }}</button></div>
             </div>
           </div>
           <app-plate art="lunar" />
@@ -52,11 +53,22 @@ import { ToastService } from '../../shared/services/toast.service';
       } @else {
         <app-error message="Your account could not be loaded. Reload the page to try again." />
       }
+      <section class="lang">
+        <h2 class="shout h2">{{ 'Language' | t }}</h2>
+        <div class="two" role="group" [attr.aria-label]="'Language' | t">
+          <button type="button" lang="en" [attr.aria-pressed]="lang === 'en'" (click)="setLang('en')">English</button>
+          <button type="button" lang="es" [attr.aria-pressed]="lang === 'es'" (click)="setLang('es')">Español</button>
+        </div>
+      </section>
     </div>
   `,
   styles: `
     .mail { font-size: clamp(21px, 2.1vw, 29px); margin: 0; padding: 6px 0; overflow-wrap: anywhere; }
     .pass { border-top: 2px solid var(--ink); padding-top: 26px; margin-top: 20px; }
+    .lang { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 30px; border-top: 2px solid var(--ink); padding-top: 22px; margin-top: 40px; }
+    .two { display: flex; border: 2px solid var(--ink); }
+    .two button { min-height: 48px; padding: 0 22px; font-size: 16px; }
+    .two [aria-pressed='true'] { background: var(--ink); color: var(--ground); font-weight: 700; }
   `,
 })
 export class AccountPage implements OnInit {
@@ -64,6 +76,8 @@ export class AccountPage implements OnInit {
   private readonly users = inject(UserService);
   private readonly toast = inject(ToastService);
 
+  protected readonly lang = lang;
+  protected readonly setLang = setLang;
   protected readonly name = signal('');
   protected readonly lastName = signal('');
   protected readonly busy = signal(false);

@@ -1,6 +1,7 @@
 import { ApplicationConfig, inject, isDevMode, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideServiceWorker } from '@angular/service-worker';
-import { provideRouter } from '@angular/router';
+import { TitleStrategy, provideRouter } from '@angular/router';
+import { TranslatedTitle } from './core/i18n/i18n';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { cacheInterceptor } from './core/offline/cache.interceptor';
@@ -12,6 +13,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
+    { provide: TitleStrategy, useClass: TranslatedTitle },
     // The cache goes first: without internet it answers before a token is asked for.
     provideHttpClient(withInterceptors([cacheInterceptor, authInterceptor])),
     provideAppInitializer(() => inject(AuthService).init()),

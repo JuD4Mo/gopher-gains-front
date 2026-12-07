@@ -1,18 +1,20 @@
 import type { HttpErrorResponse } from '@angular/common/http';
 import type { ApiError } from '../models/api-response.model';
+import { locale, t } from '../core/i18n/i18n';
 
 /** The clearest text the API gives for an error. */
 export function apiMessage(err: HttpErrorResponse, fallback = 'Something went wrong. Try again.'): string {
-  if (err.status === 0) return navigator.onLine ? 'The API is not responding. Check that the backend is running.' : 'No internet. This part needs a connection; your workouts still save on this device.';
+  if (err.status === 0) return t(navigator.onLine ? 'The API is not responding. Check that the backend is running.' : 'No internet. This part needs a connection; your workouts still save on this device.');
   const body = err.error as Partial<ApiError> | null;
   const field = body?.errors?.[0];
-  if (field?.error) return `${field.field}: ${field.error}`;
-  return body?.message ?? fallback;
+  if (field?.error) return `${field.field}: ${t(field.error)}`;
+  return t(body?.message ?? fallback);
 }
 
 export const pad = (n: number, len = 2): string => String(n).padStart(len, '0');
-export const capital = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
-export const number = (n: number): string => Math.round(n).toLocaleString('en-US');
+/** First letter up, in the person's language: muscle groups, routine types. */
+export const capital = (s: string): string => (s ? t(s.charAt(0).toUpperCase() + s.slice(1)) : '');
+export const number = (n: number): string => Math.round(n).toLocaleString(locale);
 
 function parse(iso: string | null | undefined): Date | null {
   if (!iso) return null;
@@ -24,12 +26,12 @@ export const dayNum = (iso: string): string => { const d = parse(iso); return d 
 export const dayLabel = (iso: string): string => {
   const d = parse(iso);
   if (!d) return '--';
-  const en = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-US', o);
+  const en = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(locale, o).replace('.', '');
   return `${en({ weekday: 'short' })}/${en({ month: 'short' })}-${pad(d.getDate())}${d.getFullYear() === new Date().getFullYear() ? '' : `/${d.getFullYear()}`}`;
 };
-export const monthYear = (iso: string): string => parse(iso)?.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) ?? '';
-export const fullDate = (iso: string): string => parse(iso)?.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) ?? 'No date';
-export const weekday = (iso: string): string => parse(iso)?.toLocaleDateString('en-US', { weekday: 'long' }) ?? '';
+export const monthYear = (iso: string): string => parse(iso)?.toLocaleDateString(locale, { month: 'short', year: 'numeric' }) ?? '';
+export const fullDate = (iso: string): string => parse(iso)?.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) ?? t('No date');
+export const weekday = (iso: string): string => parse(iso)?.toLocaleDateString(locale, { weekday: 'long' }) ?? '';
 
 export function minutesOf(start: string, end: string | null): number | null {
   const a = parse(start), b = parse(end);
@@ -39,7 +41,7 @@ export function ago(iso: string): string {
   const d = parse(iso);
   if (!d) return '';
   const m = Math.max(1, Math.round((Date.now() - d.getTime()) / 60000));
-  if (m < 60) return `${m} min ago`;
-  if (m < 1440) return `${Math.round(m / 60)} h ago`;
-  return `${Math.round(m / 1440)} d ago`;
+  if (m < 60) return t('{n} min ago', { n: m });
+  if (m < 1440) return t('{n} h ago', { n: Math.round(m / 60) });
+  return t('{n} d ago', { n: Math.round(m / 1440) });
 }

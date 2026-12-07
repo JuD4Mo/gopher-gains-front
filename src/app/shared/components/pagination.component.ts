@@ -1,19 +1,21 @@
 import { Component, computed, input, output } from '@angular/core';
+import { TPipe } from '../../core/i18n/i18n';
 import type { PaginationMeta } from '../../models/api-response.model';
 
 @Component({
   selector: 'app-pagination',
+  imports: [TPipe],
   template: `
     @if (meta().pageCount > 1) {
-      <nav class="pages" aria-label="Pages">
-        <span class="note">Page {{ meta().page }} of {{ meta().pageCount }}. {{ meta().totalCount }} in total.</span>
+      <nav class="pages" [attr.aria-label]="'Pages' | t">
+        <span class="note">{{ 'Page {page} of {count}. {total} in total.' | t: { page: meta().page, count: meta().pageCount, total: meta().totalCount } }}</span>
         <div>
-          <button type="button" (click)="pageChange.emit(meta().page - 1)" [disabled]="meta().page <= 1">Previous</button>
+          <button type="button" (click)="pageChange.emit(meta().page - 1)" [disabled]="meta().page <= 1">{{ 'Previous' | t }}</button>
           @for (p of pages(); track $index) {
             @if (p === -1) { <span aria-hidden="true">…</span> }
-            @else { <button type="button" (click)="pageChange.emit(p)" [attr.aria-current]="p === meta().page ? 'page' : null" [attr.aria-label]="'Page ' + p">{{ p }}</button> }
+            @else { <button type="button" (click)="pageChange.emit(p)" [attr.aria-current]="p === meta().page ? 'page' : null" [attr.aria-label]="'Page {n}' | t: { n: p }">{{ p }}</button> }
           }
-          <button type="button" (click)="pageChange.emit(meta().page + 1)" [disabled]="meta().page >= meta().pageCount">Next</button>
+          <button type="button" (click)="pageChange.emit(meta().page + 1)" [disabled]="meta().page >= meta().pageCount">{{ 'Next' | t }}</button>
         </div>
       </nav>
     }

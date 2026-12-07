@@ -6,6 +6,7 @@ import { SessionService } from '../../services/session.service';
 import type { WorkoutSession } from '../../models/session.model';
 import { ErrorComponent } from '../../shared/components/ui';
 import { apiMessage, minutesOf, pad } from '../../shared/format';
+import { TPipe, locale, t, plural } from '../../core/i18n/i18n';
 
 interface Day { key: string; num: number; label: string; inMonth: boolean; sessions: WorkoutSession[]; }
 
@@ -15,26 +16,26 @@ export const thisMonth = (): string => keyOf(new Date()).slice(0, 7);
 /** A month of sessions. Choosing a day lists what was trained then. */
 @Component({
   selector: 'app-session-calendar',
-  imports: [RouterLink, ErrorComponent],
+  imports: [TPipe, RouterLink, ErrorComponent],
   template: `
     <div class="bar2">
       <h2 class="shout h2" aria-live="polite">{{ title() }}</h2>
       <div class="acts">
-        <button type="button" class="btn line" (click)="move(-1)" aria-label="Previous month">Previous</button>
-        <button type="button" class="btn line" (click)="monthChange.emit(now())">Today</button>
-        <button type="button" class="btn line" (click)="move(1)" aria-label="Next month">Next</button>
+        <button type="button" class="btn line" (click)="move(-1)" [attr.aria-label]="'Previous month' | t">{{ 'Previous' | t }}</button>
+        <button type="button" class="btn line" (click)="monthChange.emit(now())">{{ 'Today' | t }}</button>
+        <button type="button" class="btn line" (click)="move(1)" [attr.aria-label]="'Next month' | t">{{ 'Next' | t }}</button>
       </div>
     </div>
     <app-error [message]="error()" />
     <div class="cal" [class.wait]="loading()">
       <div class="grid">
-        @for (n of week; track n) { <span class="dow" aria-hidden="true">{{ n }}</span> }
+        @for (n of week; track n) { <span class="dow" aria-hidden="true">{{ n | t }}</span> }
         @for (d of days(); track d.key) {
           @if (d.sessions.length) {
-            <button type="button" class="day has" [class.out]="!d.inMonth" [class.today]="d.key === today" [class.sel]="d.key === selected()?.key" [attr.aria-pressed]="d.key === selected()?.key" [attr.aria-label]="d.label + ', ' + d.sessions.length + (d.sessions.length === 1 ? ' session' : ' sessions')" (click)="chosen.set(d.key)">
+            <button type="button" class="day has" [class.out]="!d.inMonth" [class.today]="d.key === today" [class.sel]="d.key === selected()?.key" [attr.aria-pressed]="d.key === selected()?.key" [attr.aria-label]="d.label + ', ' + plural(d.sessions.length, '{n} session', '{n} sessions')" (click)="chosen.set(d.key)">
               <b>{{ d.num }}</b>
-              @for (s of d.sessions.slice(0, 2); track s.id) { <span class="ev">{{ s.observations || 'Workout session' }}</span> }
-              @if (d.sessions.length > 2) { <span class="ev">+{{ d.sessions.length - 2 }} more</span> }
+              @for (s of d.sessions.slice(0, 2); track s.id) { <span class="ev">{{ s.observations || ('Workout session' | t) }}</span> }
+              @if (d.sessions.length > 2) { <span class="ev">{{ '+{n} more' | t: { n: d.sessions.length - 2 } }}</span> }
               <span class="dot" aria-hidden="true">{{ d.sessions.length }}</span>
             </button>
           } @else { <div class="day" [class.out]="!d.inMonth" [class.today]="d.key === today"><b>{{ d.num }}</b></div> }
@@ -45,12 +46,12 @@ export const thisMonth = (): string => keyOf(new Date()).slice(0, 7);
           <h3 class="name">{{ d.label }}</h3>
           @for (s of d.sessions; track s.id) {
             <div class="one">
-              <a [routerLink]="['/sessions', s.id]"><span class="name">{{ s.observations || 'Workout session' }}</span>
-                <span class="note">{{ detail(s) }}</span>@if (s.status === 'in_progress') { <span class="live">Open</span> }</a>
-              <button type="button" class="link bad" (click)="remove.emit(s)" [attr.aria-label]="'Delete ' + (s.observations || 'workout session')">Delete</button>
+              <a [routerLink]="['/sessions', s.id]"><span class="name">{{ s.observations || ('Workout session' | t) }}</span>
+                <span class="note">{{ detail(s) }}</span>@if (s.status === 'in_progress') { <span class="live">{{ 'Open' | t }}</span> }</a>
+              <button type="button" class="link bad" (click)="remove.emit(s)" [attr.aria-label]="'Delete {name}' | t: { name: s.observations || ('Workout session' | t) }">{{ 'Delete' | t }}</button>
             </div>
           }
-        } @else if (!loading() && !error()) { <p class="note">No sessions this month.</p> }
+        } @else if (!loading() && !error()) { <p class="note">{{ 'No sessions this month.' | t }}</p> }
       </aside>
     </div>
   `,
@@ -91,6 +92,7 @@ export class SessionCalendarComponent {
   readonly monthChange = output<string>();
   readonly remove = output<WorkoutSession>();
 
+  protected readonly plural = plural;
   protected readonly week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   protected readonly today = keyOf(new Date());
   protected readonly now = signal(thisMonth());
@@ -100,7 +102,7 @@ export class SessionCalendarComponent {
   private readonly sessions = signal<WorkoutSession[]>([]);
 
   private readonly first = computed(() => { const [y, m] = this.month().split('-').map(Number); return new Date(y, m - 1, 1); });
-  protected readonly title = computed(() => this.first().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
+  protected readonly title = computed(() => this.first().toLocaleDateString(locale, { month: 'long', year: 'numeric' }));
 
   /** Whole weeks, Monday first. */
   private readonly range = computed(() => {
@@ -117,7 +119,7 @@ export class SessionCalendarComponent {
     const { start, end } = this.range(), month = this.first().getMonth(), out: Day[] = [];
     for (let d = start; d < end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
       const key = keyOf(d);
-      out.push({ key, num: d.getDate(), inMonth: d.getMonth() === month, sessions: byDay.get(key) ?? [], label: d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) });
+      out.push({ key, num: d.getDate(), inMonth: d.getMonth() === month, sessions: byDay.get(key) ?? [], label: d.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' }) });
     }
     return out;
   });
@@ -154,8 +156,8 @@ export class SessionCalendarComponent {
 
   protected detail(s: WorkoutSession): string {
     const m = minutesOf(s.startTime, s.endTime);
-    return [this.hour(s.startTime), m && s.status !== 'in_progress' ? `${m} min` : '', this.auth.isAdmin() ? this.names()[s.userId] ?? `User ${s.userId}` : ''].filter(Boolean).join(', ');
+    return [this.hour(s.startTime), m && s.status !== 'in_progress' ? `${m} min` : '', this.auth.isAdmin() ? this.names()[s.userId] ?? t('User {n}', { n: s.userId }) : ''].filter(Boolean).join(', ');
   }
 
-  private hour(iso: string): string { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  private hour(iso: string): string { return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }); }
 }

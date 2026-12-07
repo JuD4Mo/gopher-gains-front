@@ -8,6 +8,7 @@ import { SyncStatusComponent } from '../offline/sync-status.component';
 import { ToastComponent } from '../../shared/components/toast.component';
 import { ToastService } from '../../shared/services/toast.service';
 import { GuestAdopt } from '../offline/guest-adopt';
+import { TPipe, lang, setLang, t, plural } from '../i18n/i18n';
 
 interface NavItem { label: string; route: string; only?: 'admin' | 'user'; }
 
@@ -24,50 +25,55 @@ const NAV: NavItem[] = [
 
 @Component({
   selector: 'app-default-layout',
-  imports: [RouterOutlet, RouterLink, ToastComponent, SyncStatusComponent],
+  imports: [TPipe, RouterOutlet, RouterLink, ToastComponent, SyncStatusComponent],
   template: `
-    <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
+    <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">{{ 'Skip to content' | t }}</a>
     <header class="mast">
-      <a [routerLink]="home()" class="mark" aria-label="Gopher Gains home"><i aria-hidden="true"></i></a>
-      <nav aria-label="Main">
+      <a [routerLink]="home()" class="mark" [attr.aria-label]="'Gopher Gains home' | t"><i aria-hidden="true"></i></a>
+      <nav [attr.aria-label]="'Main' | t">
         @for (item of items(); track item.route) {
-          <a [routerLink]="item.route" [class.on]="active(item.route)" [attr.aria-current]="active(item.route) ? 'page' : null">{{ item.label }}</a>
+          <a [routerLink]="item.route" [class.on]="active(item.route)" [attr.aria-current]="active(item.route) ? 'page' : null">{{ item.label | t }}</a>
         }
       </nav>
       <div class="tools">
         <app-sync-status />
-        <button type="button" class="tool" (click)="theme.toggle()">{{ theme.theme() === 'dark' ? 'Light' : 'Dark' }}</button>
-        <a routerLink="/account" class="tool acct" [attr.aria-current]="active('/account') ? 'page' : null">Account</a>
-        @if (auth.guest()) { <a routerLink="/account" class="tool">Sign in</a> }
-        @else { <button type="button" class="tool" (click)="auth.logout()">Sign out</button> }
-        <a routerLink="/sessions/new" class="go">Start workout</a>
+        <button type="button" class="tool" (click)="theme.toggle()">{{ (theme.theme() === 'dark' ? 'Light' : 'Dark') | t }}</button>
+        <a routerLink="/account" class="tool acct" [attr.aria-current]="active('/account') ? 'page' : null">{{ 'Account' | t }}</a>
+        @if (auth.guest()) { <a routerLink="/account" class="tool">{{ 'Sign in' | t }}</a> }
+        @else { <button type="button" class="tool" (click)="auth.logout()">{{ 'Sign out' | t }}</button> }
+        <a routerLink="/sessions/new" class="go">{{ 'Start workout' | t }}</a>
       </div>
       <app-sync-status class="sync-small" />
-      <button type="button" class="burger" aria-haspopup="dialog" (click)="openMenu()">Menu</button>
+      <button type="button" class="burger" aria-haspopup="dialog" (click)="openMenu()">{{ 'Menu' | t }}</button>
     </header>
 
-    <dialog #menu class="side-menu" aria-label="Menu" (close)="open.set(false)" (click)="$event.target === menu && closeMenu()">
+    <dialog #menu class="side-menu" [attr.aria-label]="'Menu' | t" (close)="open.set(false)" (click)="$event.target === menu && closeMenu()">
       @if (open()) {
         <div class="menu">
           <div class="top">
-            <p><b>{{ auth.me()?.name ?? '' }} {{ auth.me()?.lastName ?? '' }}</b><span class="note">{{ auth.guest() ? 'Without an account' : auth.isAdmin() ? 'Administrator' : 'Member' }}</span></p>
-            <button type="button" class="shut" aria-label="Close menu" (click)="closeMenu()"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2" /></svg></button>
+            <p><b>{{ auth.me()?.name ?? '' }} {{ auth.me()?.lastName ?? '' }}</b><span class="note">{{ (auth.guest() ? 'Without an account' : auth.isAdmin() ? 'Administrator' : 'Member') | t }}</span></p>
+            <button type="button" class="shut" [attr.aria-label]="'Close menu' | t" (click)="closeMenu()"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2" /></svg></button>
           </div>
-          <nav aria-label="Menu">
+          <nav [attr.aria-label]="'Menu' | t">
             @for (item of items(); track item.route) {
-              <a [routerLink]="item.route" [class.on]="active(item.route)" [attr.aria-current]="active(item.route) ? 'page' : null" (click)="closeMenu()">{{ item.label }}</a>
+              <a [routerLink]="item.route" [class.on]="active(item.route)" [attr.aria-current]="active(item.route) ? 'page' : null" (click)="closeMenu()">{{ item.label | t }}</a>
             }
           </nav>
           <div class="low">
-            <div class="line"><span>Theme</span>
-              <span class="two" role="group" aria-label="Theme">
-                <button type="button" [attr.aria-pressed]="theme.theme() === 'light'" (click)="theme.theme() === 'dark' && theme.toggle()">Light</button>
-                <button type="button" [attr.aria-pressed]="theme.theme() === 'dark'" (click)="theme.theme() === 'light' && theme.toggle()">Dark</button>
+            <div class="line"><span>{{ 'Theme' | t }}</span>
+              <span class="two" role="group" [attr.aria-label]="'Theme' | t">
+                <button type="button" [attr.aria-pressed]="theme.theme() === 'light'" (click)="theme.theme() === 'dark' && theme.toggle()">{{ 'Light' | t }}</button>
+                <button type="button" [attr.aria-pressed]="theme.theme() === 'dark'" (click)="theme.theme() === 'light' && theme.toggle()">{{ 'Dark' | t }}</button>
               </span></div>
-            <a class="line" routerLink="/account" [attr.aria-current]="active('/account') ? 'page' : null" (click)="closeMenu()">Account</a>
-            @if (auth.guest()) { <a class="line" routerLink="/account" (click)="closeMenu()">Sign in</a> }
-            @else { <button type="button" class="line" (click)="auth.logout()">Sign out</button> }
-            <a routerLink="/sessions/new" class="btn wide" (click)="closeMenu()">Start workout</a>
+            <div class="line"><span>{{ 'Language' | t }}</span>
+              <span class="two" role="group" [attr.aria-label]="'Language' | t">
+                <button type="button" lang="en" [attr.aria-pressed]="lang === 'en'" (click)="setLang('en')">English</button>
+                <button type="button" lang="es" [attr.aria-pressed]="lang === 'es'" (click)="setLang('es')">Español</button>
+              </span></div>
+            <a class="line" routerLink="/account" [attr.aria-current]="active('/account') ? 'page' : null" (click)="closeMenu()">{{ 'Account' | t }}</a>
+            @if (auth.guest()) { <a class="line" routerLink="/account" (click)="closeMenu()">{{ 'Sign in' | t }}</a> }
+            @else { <button type="button" class="line" (click)="auth.logout()">{{ 'Sign out' | t }}</button> }
+            <a routerLink="/sessions/new" class="btn wide" (click)="closeMenu()">{{ 'Start workout' | t }}</a>
           </div>
         </div>
       }
@@ -75,12 +81,12 @@ const NAV: NavItem[] = [
 
     <main id="main" #main class="shell" tabindex="-1" style="outline: 0"><router-outlet /></main>
 
-    <nav class="dock" aria-label="Quick">
-      <a [routerLink]="home()" [class.on]="active(home())">Overview</a>
-      <a routerLink="/routines" [class.on]="active('/routines')">Routines</a>
-      <a routerLink="/sessions/new" class="mid">Start</a>
-      <a routerLink="/sessions" [class.on]="active('/sessions')">Sessions</a>
-      <a routerLink="/progress" [class.on]="active('/progress')">Progress</a>
+    <nav class="dock" [attr.aria-label]="'Quick' | t">
+      <a [routerLink]="home()" [class.on]="active(home())">{{ 'Overview' | t }}</a>
+      <a routerLink="/routines" [class.on]="active('/routines')">{{ 'Routines' | t }}</a>
+      <a routerLink="/sessions/new" class="mid">{{ 'Start' | t }}</a>
+      <a routerLink="/sessions" [class.on]="active('/sessions')">{{ 'Sessions' | t }}</a>
+      <a routerLink="/progress" [class.on]="active('/progress')">{{ 'Progress' | t }}</a>
     </nav>
     <app-toast />
   `,
@@ -99,8 +105,8 @@ export class DefaultLayoutComponent {
     effect(() => {
       const a = adopt.adopted();
       if (!a) return;
-      const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
-      toast.show(`Moved ${n(a.sessions, 'session')} and ${n(a.routines, 'routine')} to your account`);
+      toast.show(t('Moved {sessions} and {routines} to your account', {
+        sessions: plural(a.sessions, '{n} session', '{n} sessions'), routines: plural(a.routines, '{n} routine', '{n} routines') }));
       adopt.adopted.set(null);
     });
   }
@@ -111,6 +117,9 @@ export class DefaultLayoutComponent {
   );
 
   protected readonly home = this.auth.home;
+  protected readonly lang = lang;
+  protected readonly setLang = setLang;
+
   protected readonly items = computed(() => NAV.filter((i) => !i.only || i.only === this.auth.currentRole()));
 
   protected active(route: string): boolean {

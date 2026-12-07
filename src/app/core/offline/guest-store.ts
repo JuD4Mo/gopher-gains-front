@@ -8,8 +8,9 @@ import { GUEST } from './guest';
 import { newLocalId } from './local-db';
 import { page } from './local-store';
 import { SyncService } from './sync.service';
+import { t } from '../i18n/i18n';
 
-const problem = (status: number, message: string) => new HttpErrorResponse({ status, error: { status, message } });
+const problem = (status: number, message: string, params?: Record<string, number>) => new HttpErrorResponse({ status, error: { status, message: t(message, params) } });
 
 /** The catalog ships with the app; it is loaded the first time it is needed. */
 let catalog: Promise<Exercise[]> | null = null;
@@ -39,7 +40,7 @@ export class GuestStore {
 
   async exercise(id: number): Promise<ApiResponse<Exercise>> {
     const e = (await exerciseCatalog()).find((x) => x.id === id);
-    if (!e) throw problem(404, `Exercise with id ${id} not found`);
+    if (!e) throw problem(404, 'Exercise with id {id} not found', { id });
     return { status: 200, data: e };
   }
 
@@ -72,7 +73,7 @@ export class GuestStore {
 
   async routine(id: number): Promise<ApiResponse<Routine>> {
     const r = await (await this.sync.local()).routines.get(id);
-    if (!r) throw problem(404, `Routine with id ${id} not found`);
+    if (!r) throw problem(404, 'Routine with id {id} not found', { id });
     return { status: 200, data: r };
   }
 

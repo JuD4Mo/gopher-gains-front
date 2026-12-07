@@ -76,7 +76,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .num { font-stretch: 62%; font-weight: 800; line-height: .84; letter-spacing: -.01em; }
 
 /* Cut by lines that get thinner, and leaning: the loud voice of the ordered pages. */
-.strip { transform: skewX(-11deg); transform-origin: left bottom; -webkit-mask: var(--cuts); mask: var(--cuts);
+/* The padding takes accents (DÍAS) inside the masked box; the margin keeps the layout. */
+.strip { padding-top: .16em; margin-top: -.16em; transform: skewX(-11deg); transform-origin: left bottom; -webkit-mask: var(--cuts); mask: var(--cuts);
   --cuts: linear-gradient(#000 13%, #0000 13% 17.5%, #000 17.5% 25%, #0000 25% 29%, #000 29% 38%, #0000 38% 41.5%, #000 41.5% 52%, #0000 52% 54.5%, #000 54.5% 67%, #0000 67% 68.6%, #000 68.6%); }
 .tilt { rotate: -3deg; transform-origin: left; }
 /* Colours fixed for both themes */
@@ -100,20 +101,22 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .mark { display: flex; align-items: center; padding: 6px 26px 6px 0; }
 .mark i { display: block; height: 48px; aspect-ratio: 1.61; background: var(--ink); -webkit-mask: url(/art/mark.svg) center / contain no-repeat; mask: url(/art/mark.svg) center / contain no-repeat; transition: rotate .2s var(--ease); }
 .mark:hover i { rotate: -5deg; }
-.mast nav { display: flex; flex: 1; align-items: stretch; min-width: 0; }
+.mast nav { display: flex; flex: 1 0 auto; align-items: stretch; }
 .mast nav a { display: flex; align-items: center; padding: 0 13px; font-size: 15px; font-weight: 500; position: relative; white-space: nowrap; }
 .mast nav a::after { content: ''; position: absolute; left: 13px; right: 13px; bottom: -2px; height: 8px; background: #304B37; transform: scaleY(0); transform-origin: bottom; transition: transform .25s var(--ease); }
 .mast nav a:hover::after { transform: scaleY(.4); }
 .mast nav a.on { font-weight: 800; }
 .mast nav a.on::after { transform: scaleY(1); }
 [data-theme='dark'] .mast nav a::after { background: var(--edge); }
-.mast .tools { display: flex; align-items: stretch; margin-left: auto; }
+.mast .tools { display: flex; align-items: stretch; margin-left: auto; min-width: 0; }
+/* The sync words give way first when the bar is short of room. */
+.mast .tools app-sync-status { min-width: 0; overflow: hidden; display: flex; }
 .mast .sync-small { display: none; }
-.tool { padding: 0 13px; font: 400 15px var(--type); color: var(--soft); min-height: 44px; }
-.acct { display: flex; align-items: center; }
+.tool { padding: 0 13px; font: 400 15px var(--type); color: var(--soft); min-height: 44px; white-space: nowrap; flex: none; }
+.acct, a.tool { display: flex; align-items: center; }
 .acct[aria-current] { color: var(--ink); font-weight: 700; }
 .tool:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.go { display: flex; align-items: center; background: #304B37; color: #F0EFE7; padding: 0 22px; font-weight: 800; font-stretch: 110%; font-size: 15px; white-space: nowrap; margin-right: calc(var(--gut) * -1); transition: background .2s, color .2s; }
+.go { flex: none; display: flex; align-items: center; background: #304B37; color: #F0EFE7; padding: 0 22px; font-weight: 800; font-stretch: 110%; font-size: 15px; white-space: nowrap; margin-right: calc(var(--gut) * -1); transition: background .2s, color .2s; }
 .go:hover { background: var(--ink); color: var(--ground); }
 .burger { display: none; }
 
@@ -140,16 +143,15 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 @media (max-width: 1080px) {
   .mast nav, .mast .tools { display: none; }
-  .mast .sync-small { display: block; margin-left: auto; }
+  .mast .sync-small { display: block; margin-left: auto; min-width: 0; overflow: hidden; }
+  .mast .mark { flex: none; }
   .mast .sync-small + .burger { margin-left: 0; }
   .burger { display: block; margin-left: auto; font-weight: 800; min-width: 60px; min-height: 44px; text-align: right; }
-  .dock { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: 1fr 1fr 1.35fr 1fr 1fr; background: var(--ground); border-top: 2px solid var(--ink); padding-bottom: env(safe-area-inset-bottom); }
-  .dock a { display: grid; place-items: center; min-height: 58px; font-size: 13px; font-weight: 600; }
+  .dock { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); background: var(--ground); border-top: 2px solid var(--ink); padding-bottom: env(safe-area-inset-bottom); }
+  .dock a { display: grid; place-items: center; min-height: 58px; padding: 0 2px; font-size: clamp(11px, 3.2vw, 13px); font-weight: 600; white-space: nowrap; }
   .dock a.on { box-shadow: inset 0 6px 0 var(--ink); }
-  .dock a.mid { background: #304B37; color: #F0EFE7; font-weight: 800; font-stretch: 112%; font-size: 15px; }
+  .dock a.mid { background: #304B37; color: #F0EFE7; font-weight: 800; font-stretch: 112%; font-size: clamp(13px, 3.8vw, 15px); }
   .shell { padding-bottom: 76px; }
-  /* On phones the toast shows at the top: the bottom holds the dock, the form and the rest timer. */
-  .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
 }
 
 /* ───────────── Sheet and page head ───────────── */
@@ -293,6 +295,11 @@ fieldset legend { font-weight: 700; font-size: 15px; }
 @keyframes feed { from { transform: scaleX(.06); } to { transform: scaleX(.46); } }
 .toast { position: fixed; z-index: 80; left: 50%; translate: -50% 0; bottom: 92px; background: var(--ink); color: var(--ground); padding: 14px 24px; font-weight: 800; font-stretch: 110%; animation: rise .3s var(--ease); max-width: calc(100vw - 32px); }
 .toast.bad { background: var(--danger); }
+/* On phones the toast shows at the top: the bottom holds the dock, the form and the rest timer.
+   After the rule above, or its bottom would win and stretch the toast down the whole screen. */
+@media (max-width: 1080px) {
+  .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); width: max-content; }
+}
 @keyframes rise { from { translate: -50% 26px; opacity: 0; } }
 dialog { margin: auto; padding: 0; border: 0; max-width: none; max-height: none; background: transparent; color: var(--ink); }
 dialog::backdrop { background: rgba(12, 17, 13, .78); }

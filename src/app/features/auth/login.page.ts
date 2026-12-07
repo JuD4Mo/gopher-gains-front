@@ -2,26 +2,28 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ErrorComponent, PlateComponent } from '../../shared/components/ui';
+import { TPipe } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-login',
-  imports: [RouterLink, ErrorComponent, PlateComponent],
+  imports: [TPipe, RouterLink, ErrorComponent, PlateComponent],
   template: `
     <main class="door">
       <section class="left on-field black noisy">
         <app-plate art="gopher" />
         <a routerLink="/" class="link">Gopher Gains</a>
-        <h1 class="shout">Back<br />to it</h1>
+        @let head = ('Back to it' | t).split(' ');
+        <h1 class="shout">{{ head[0] }}<br />{{ head.slice(1).join(' ') }}</h1>
       </section>
       <section class="right">
-        @if (!auth.available()) { <app-error message="The sign in service is not responding. Try again in a moment." /> }
+        @if (!auth.available()) { <app-error [message]="'The sign in service is not responding. Try again in a moment.' | t" /> }
         <app-error [message]="error()" />
-        <button type="button" class="btn big wide" [disabled]="busy()" (click)="go('login')">{{ busy() ? 'Opening' : 'Log in' }}</button>
+        <button type="button" class="btn big wide" [disabled]="busy()" (click)="go('login')">{{ (busy() ? 'Opening' : 'Log in') | t }}</button>
         <div class="new">
-          <p class="note">First time here?</p>
-          <button type="button" class="btn line" [disabled]="busy()" (click)="go('register')">Create account</button>
+          <p class="note">{{ 'First time here?' | t }}</p>
+          <button type="button" class="btn line" [disabled]="busy()" (click)="go('register')">{{ 'Create account' | t }}</button>
         </div>
-        <a routerLink="/" class="link">Start at home</a>
+        <a routerLink="/" class="link">{{ 'Start at home' | t }}</a>
       </section>
     </main>
   `,

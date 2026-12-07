@@ -8,39 +8,40 @@ import type { CreateRoutineDto } from '../../models/routine.model';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, SleeveComponent } from '../../shared/components/ui';
 import { apiMessage } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
+import { TPipe } from '../../core/i18n/i18n';
 
 /** Creates a routine, or edits one at /routines/:id/edit. */
 @Component({
   selector: 'app-routine-form',
-  imports: [RouterLink, FormsModule, PageHeadComponent, PlateComponent, SleeveComponent, ErrorComponent, LoadingComponent],
+  imports: [TPipe, RouterLink, FormsModule, PageHeadComponent, PlateComponent, SleeveComponent, ErrorComponent, LoadingComponent],
   template: `
     <div class="sheet">
-      <a [routerLink]="back()" class="back">{{ isEdit() ? 'Back to the routine' : 'Back to routines' }}</a>
+      <a [routerLink]="back()" class="back">{{ (isEdit() ? 'Back to the routine' : 'Back to routines') | t }}</a>
       <app-page-head [title]="isEdit() ? 'Edit routine' : 'New routine'" />
       @if (loading()) { <app-loading /> }
       @else {
         <form class="form" (ngSubmit)="onSubmit()">
           <div class="body">
             <app-error [message]="error()" />
-            <label class="fld"><span>Name</span><input class="in" [(ngModel)]="name" name="name" maxlength="50" /></label>
-            <label class="fld"><span>Description</span><textarea class="in" rows="3" [(ngModel)]="description" name="description"></textarea></label>
-            <fieldset><legend>Days a week</legend>
+            <label class="fld"><span>{{ 'Name' | t }}</span><input class="in" [(ngModel)]="name" name="name" maxlength="50" /></label>
+            <label class="fld"><span>{{ 'Description' | t }}</span><textarea class="in" rows="3" [(ngModel)]="description" name="description"></textarea></label>
+            <fieldset><legend>{{ 'Days a week' | t }}</legend>
               <div class="pick">
                 @for (d of days; track d) { <label><input type="radio" name="freq" [value]="d" [checked]="frequency() === d" (change)="frequency.set(d)" /><span>{{ d }}</span></label> }
               </div>
             </fieldset>
-            @if (auth.isAdmin()) { <fieldset><legend>Type</legend>
+            @if (auth.isAdmin()) { <fieldset><legend>{{ 'Type' | t }}</legend>
               <div class="pick">
-                <label><input type="radio" name="type" [checked]="type() === 'default'" (change)="type.set('default')" /><span>Default</span></label>
-                <label><input type="radio" name="type" [checked]="type() === 'customized'" (change)="type.set('customized')" /><span>Customized</span></label>
+                <label><input type="radio" name="type" [checked]="type() === 'default'" (change)="type.set('default')" /><span>{{ 'Default' | t }}</span></label>
+                <label><input type="radio" name="type" [checked]="type() === 'customized'" (change)="type.set('customized')" /><span>{{ 'Customized' | t }}</span></label>
               </div>
             </fieldset> }
             <div class="acts">
-              <button class="btn big" [disabled]="submitting()">{{ submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create routine' }}</button>
-              <a [routerLink]="back()" class="link">Cancel</a>
+              <button class="btn big" [disabled]="submitting()">{{ (submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create routine') | t }}</button>
+              <a [routerLink]="back()" class="link">{{ 'Cancel' | t }}</a>
             </div>
           </div>
-          @if (isEdit()) { <div><app-sleeve [seed]="id()" [title]="name() || 'Untitled'" /></div> }
+          @if (isEdit()) { <div><app-sleeve [seed]="id()" [title]="name() || ('Untitled' | t)" /></div> }
           @else { <app-plate art="bloom" /> }
         </form>
       }

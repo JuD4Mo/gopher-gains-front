@@ -8,14 +8,15 @@ import { UserService } from '../../services/user.service';
 import type { WorkoutSession } from '../../models/session.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
 import { ago, pad } from '../../shared/format';
+import { TPipe } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent],
+  imports: [TPipe, RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent],
   template: `
     <div class="sheet">
       <app-page-head title="Overview" [strip]="true" art="hexes" note="Everything stored in Gopher Gains right now.">
-        <a routerLink="/assignments" class="btn">Assign routines</a>
+        <a routerLink="/assignments" class="btn">{{ 'Assign routines' | t }}</a>
       </app-page-head>
       @if (loading()) { <app-loading /> }
       @else {
@@ -28,16 +29,16 @@ import { ago, pad } from '../../shared/format';
         </div>
         <section class="split">
           <div>
-            <div class="between"><h2 class="shout h2">Latest</h2><a routerLink="/sessions" class="link">All sessions</a></div>
+            <div class="between"><h2 class="shout h2">{{ 'Latest' | t }}</h2><a routerLink="/sessions" class="link">{{ 'All sessions' | t }}</a></div>
             @if (recent().length === 0) { <app-empty title="Silence" message="No sessions logged yet." art="bell" /> }
             @else {
               <div class="tracks">
                 @for (s of recent(); track s.id; let i = $index) {
                   <a class="track" [routerLink]="['/sessions', s.id]">
                     <span class="no">{{ pad(i + 1) }}</span>
-                    <span class="ttl name">{{ s.observations || 'Workout session' }}</span>
+                    <span class="ttl name">{{ s.observations || ('Workout session' | t) }}</span>
                     <span class="dots"></span>
-                    @if (s.status === 'in_progress') { <span class="live">Open</span> }
+                    @if (s.status === 'in_progress') { <span class="live">{{ 'Open' | t }}</span> }
                     <span class="sub">{{ ago(s.startTime) }}</span>
                   </a>
                 }
@@ -45,9 +46,9 @@ import { ago, pad } from '../../shared/format';
             }
           </div>
           <div>
-            <h2 class="shout h2">Add</h2>
+            <h2 class="shout h2">{{ 'Add' | t }}</h2>
             <div class="tracks">
-              @for (l of links; track l.to) { <a class="track" [routerLink]="l.to"><span class="ttl name">{{ l.label }}</span></a> }
+              @for (l of links; track l.to) { <a class="track" [routerLink]="l.to"><span class="ttl name">{{ l.label | t }}</span></a> }
             </div>
           </div>
         </section>

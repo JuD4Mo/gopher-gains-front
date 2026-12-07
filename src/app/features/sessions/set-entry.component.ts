@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { EffortService, convert, type EffortScale } from '../../core/services/effort.service';
+import { TPipe } from '../../core/i18n/i18n';
 
 export interface SetValues { weight: number; repetitions: number; rir: number | null; toFailure: boolean; scale: EffortScale; }
 
@@ -10,25 +11,25 @@ const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) 
 /** Weight, reps and effort with big targets. Enter saves. */
 @Component({
   selector: 'app-set-entry',
-  imports: [FormsModule],
+  imports: [TPipe, FormsModule],
   template: `
     <form class="entry on-field" (ngSubmit)="save()">
-      <div class="cell"><label [for]="uid + 'w'">Weight, kg</label><div><button type="button" aria-label="Less weight" (click)="bump(weight, -2.5)">−</button>
-        <input [id]="uid + 'w'" class="num" type="number" inputmode="decimal" step="any" min="0" name="w" [(ngModel)]="weight" (focus)="$any($event.target).select()" /><button type="button" aria-label="More weight" (click)="bump(weight, 2.5)">+</button></div></div>
-      <div class="cell"><label [for]="uid + 'r'">Reps</label><div><button type="button" aria-label="Fewer reps" (click)="bump(reps, -1)">−</button>
-        <input [id]="uid + 'r'" class="num" type="number" inputmode="numeric" min="0" name="r" [(ngModel)]="reps" (focus)="$any($event.target).select()" /><button type="button" aria-label="More reps" (click)="bump(reps, 1)">+</button></div></div>
+      <div class="cell"><label [for]="uid + 'w'">{{ 'Weight, kg' | t }}</label><div><button type="button" [attr.aria-label]="'Less weight' | t" (click)="bump(weight, -2.5)">−</button>
+        <input [id]="uid + 'w'" class="num" type="number" inputmode="decimal" step="any" min="0" name="w" [(ngModel)]="weight" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'More weight' | t" (click)="bump(weight, 2.5)">+</button></div></div>
+      <div class="cell"><label [for]="uid + 'r'">{{ 'Reps' | t }}</label><div><button type="button" [attr.aria-label]="'Fewer reps' | t" (click)="bump(reps, -1)">−</button>
+        <input [id]="uid + 'r'" class="num" type="number" inputmode="numeric" min="0" name="r" [(ngModel)]="reps" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'More reps' | t" (click)="bump(reps, 1)">+</button></div></div>
       <div class="cell eff">
-        <div class="ehd"><label [for]="failure() ? uid + 'f' : uid + 'i'">Effort</label>
-          <span class="scale" role="group" aria-label="Effort scale for this set">@for (x of effort.scales; track x) { <button type="button" [attr.aria-pressed]="scale() === x" (click)="pick(x)">{{ x }}</button> }</span></div>
-        @if (failure()) { <div class="step fail"><span class="num">Failure</span></div> }
+        <div class="ehd"><label [for]="failure() ? uid + 'f' : uid + 'i'">{{ 'Effort' | t }}</label>
+          <span class="scale" role="group" [attr.aria-label]="'Effort scale for this set' | t">@for (x of effort.scales; track x) { <button type="button" [attr.aria-pressed]="scale() === x" (click)="pick(x)">{{ x }}</button> }</span></div>
+        @if (failure()) { <div class="step fail"><span class="num">{{ 'Failure' | t }}</span></div> }
         @else {
-          <div class="step"><button type="button" [attr.aria-label]="'Lower ' + scale()" (click)="bumpEffort(-1)">−</button>
-            <input [id]="uid + 'i'" class="num" type="number" inputmode="decimal" step="any" min="0" max="10" [attr.aria-label]="scale() + ', 0 to 10'" [placeholder]="convert(scale(), 3)" name="i" [ngModel]="shown()" (ngModelChange)="type($event)" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'Higher ' + scale()" (click)="bumpEffort(1)">+</button></div>
+          <div class="step"><button type="button" [attr.aria-label]="'Lower {scale}' | t: { scale: scale() }" (click)="bumpEffort(-1)">−</button>
+            <input [id]="uid + 'i'" class="num" type="number" inputmode="decimal" step="any" min="0" max="10" [attr.aria-label]="'{scale}, 0 to 10' | t: { scale: scale() }" [placeholder]="convert(scale(), 3)" name="i" [ngModel]="shown()" (ngModelChange)="type($event)" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'Higher {scale}' | t: { scale: scale() }" (click)="bumpEffort(1)">+</button></div>
         }
-        <label class="check"><input [id]="uid + 'f'" type="checkbox" name="f" [(ngModel)]="failure" />Failure: I tried one more rep and missed it</label>
+        <label class="check"><input [id]="uid + 'f'" type="checkbox" name="f" [(ngModel)]="failure" />{{ 'Failure: I tried one more rep and missed it' | t }}</label>
       </div>
-      @if (bad()) { <p class="bad" role="alert">{{ scale() }} goes from 0 to 10.</p> }
-      <div class="end"><button class="btn big wide" [disabled]="busy()">{{ busy() ? 'Saving' : label() }}</button><button type="button" class="link" (click)="cancel.emit()">Cancel</button></div>
+      @if (bad()) { <p class="bad" role="alert">{{ '{scale} goes from 0 to 10.' | t: { scale: scale() } }}</p> }
+      <div class="end"><button class="btn big wide" [disabled]="busy()">{{ (busy() ? 'Saving' : label()) | t }}</button><button type="button" class="link" (click)="cancel.emit()">{{ 'Cancel' | t }}</button></div>
     </form>
   `,
   styles: `

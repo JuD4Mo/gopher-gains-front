@@ -10,14 +10,15 @@ import type { Exercise } from '../../models/exercise.model';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { EmptyComponent, ErrorComponent, FindComponent, LoadingComponent, PageHeadComponent, TabsComponent } from '../../shared/components/ui';
 import { apiMessage, capital, pad } from '../../shared/format';
+import { TPipe, plural } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-exercise-list',
-  imports: [RouterLink, PageHeadComponent, TabsComponent, FindComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent],
+  imports: [TPipe, RouterLink, PageHeadComponent, TabsComponent, FindComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent],
   template: `
     <div class="sheet">
-      <app-page-head title="Exercises" art="bars" [note]="total() + (total() === 1 ? ' movement.' : ' movements.') + ' The weight is your last set.'">
-        @if (auth.isAdmin()) { <a routerLink="/exercises/new" class="btn">New exercise</a> }
+      <app-page-head title="Exercises" art="bars" [note]="plural(total(), '{n} movement.', '{n} movements.') + ' ' + ('The weight is your last set.' | t)">
+        @if (auth.isAdmin()) { <a routerLink="/exercises/new" class="btn">{{ 'New exercise' | t }}</a> }
       </app-page-head>
       <div class="bar">
         <app-find [query]="name()" placeholder="Search exercises" (queryChange)="onSearch($event)" />
@@ -27,7 +28,7 @@ import { apiMessage, capital, pad } from '../../shared/format';
       @else if (error()) { <app-error [message]="error()" /> }
       @else if (exercises().length === 0) {
         @if (name() || muscle() !== 'All') { <app-empty title="No match" message="Try another name or muscle group." art="web" /> }
-        @else { <app-empty title="No exercises" [message]="auth.isAdmin() ? 'Add the first movement to build the list.' : 'An administrator has not added any yet.'">@if (auth.isAdmin()) { <a routerLink="/exercises/new" class="btn">New exercise</a> }</app-empty> }
+        @else { <app-empty title="No exercises" [message]="auth.isAdmin() ? 'Add the first movement to build the list.' : 'An administrator has not added any yet.'">@if (auth.isAdmin()) { <a routerLink="/exercises/new" class="btn">{{ 'New exercise' | t }}</a> }</app-empty> }
       } @else {
         <div class="tracks">
           @for (ex of exercises(); track ex.id) {
@@ -36,7 +37,7 @@ import { apiMessage, capital, pad } from '../../shared/format';
               <span class="ttl name">{{ ex.name }}</span>
               <span class="sub">{{ capital(ex.muscleGroup) }}</span>
               <span class="dots"></span>
-              <span class="val">{{ lastWeight()[ex.id] !== undefined ? lastWeight()[ex.id] + ' kg' : 'Not logged' }}</span>
+              <span class="val">{{ lastWeight()[ex.id] !== undefined ? lastWeight()[ex.id] + ' kg' : ('Not logged' | t) }}</span>
             </a>
           }
         </div>
@@ -53,6 +54,7 @@ export class ExerciseListPage implements OnInit {
 
   protected readonly pad = pad;
   protected readonly capital = capital;
+  protected readonly plural = plural;
   protected readonly muscles = ['All', 'Chest', 'Back', 'Legs', 'Arms', 'Delts', 'Abs'];
   protected readonly exercises = signal<Exercise[]>([]);
   protected readonly lastWeight = signal<Record<number, number>>({});

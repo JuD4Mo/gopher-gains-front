@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { TPipe } from '../../core/i18n/i18n';
 
 export type Art = 'gopher' | 'moth' | 'bell' | 'web' | 'flower' | 'cat' | 'devil' | 'lunar' | 'bloom' | 'hexes' | 'peaks' | 'bars' | 'halves' | 'diamonds';
 const STICKERS: Art[] = ['gopher', 'moth', 'bell', 'flower', 'cat', 'devil', 'lunar', 'bloom'];
@@ -18,12 +19,12 @@ export class PlateComponent {
 
 @Component({
   selector: 'app-page-head',
-  imports: [PlateComponent],
+  imports: [PlateComponent, TPipe],
   template: `
-    <header class="head" [class.long]="title().length > 14">
+    <header class="head" [class.long]="(title() | t).length > 14">
       @if (art(); as a) { <app-plate [art]="a" /> }
-      <h1 class="shout" [class.strip]="strip()">{{ title() }}</h1>
-      <div class="side"><p class="note">{{ note() }}</p><ng-content /></div>
+      <h1 class="shout" [class.strip]="strip()">{{ title() | t }}</h1>
+      <div class="side"><p class="note">{{ note() | t }}</p><ng-content /></div>
     </header>
   `,
 })
@@ -36,13 +37,15 @@ export class PageHeadComponent {
 
 @Component({
   selector: 'app-loading',
-  template: `<div class="wait" role="status"><i></i><i></i><i></i><span class="note">Loading</span></div>`,
+  imports: [TPipe],
+  template: `<div class="wait" role="status"><i></i><i></i><i></i><span class="note">{{ 'Loading' | t }}</span></div>`,
 })
 export class LoadingComponent {}
 
 @Component({
   selector: 'app-error',
-  template: `@if (message()) { <p class="err" role="alert">{{ message() }}</p> }`,
+  imports: [TPipe],
+  template: `@if (message(); as m) { <p class="err" role="alert">{{ m | t }}</p> }`,
 })
 export class ErrorComponent {
   readonly message = input<string | null>(null);
@@ -50,10 +53,10 @@ export class ErrorComponent {
 
 @Component({
   selector: 'app-empty',
-  imports: [PlateComponent],
+  imports: [PlateComponent, TPipe],
   template: `
     <div class="void">
-      <div><h2 class="shout">{{ title() }}</h2><p class="note">{{ message() }}</p><div class="acts"><ng-content /></div></div>
+      <div><h2 class="shout">{{ title() | t }}</h2><p class="note">{{ message() | t }}</p><div class="acts"><ng-content /></div></div>
       <app-plate [art]="art()" />
     </div>
   `,
@@ -66,10 +69,11 @@ export class EmptyComponent {
 
 @Component({
   selector: 'app-tabs',
+  imports: [TPipe],
   template: `
-    <div class="tabs" role="group" [attr.aria-label]="label()">
+    <div class="tabs" role="group" [attr.aria-label]="label() | t">
       @for (o of options(); track o) {
-        <button type="button" [attr.aria-pressed]="o === selected()" (click)="selectedChange.emit(o)">{{ o }}</button>
+        <button type="button" [attr.aria-pressed]="o === selected()" (click)="selectedChange.emit(o)">{{ o | t }}</button>
       }
     </div>
   `,
@@ -83,9 +87,10 @@ export class TabsComponent {
 
 @Component({
   selector: 'app-find',
+  imports: [TPipe],
   template: `
     <div class="find">
-      <input type="search" [value]="query()" [placeholder]="placeholder()" [attr.aria-label]="placeholder()"
+      <input type="search" [value]="query()" [placeholder]="placeholder() | t" [attr.aria-label]="placeholder() | t"
         (input)="queryChange.emit($any($event.target).value)" />
     </div>
   `,
@@ -99,7 +104,8 @@ export class FindComponent {
 
 @Component({
   selector: 'app-figure',
-  template: `<span class="note">{{ label() }}</span><strong class="num">{{ value() }}@if (unit()) {<small>{{ unit() }}</small>}</strong>`,
+  imports: [TPipe],
+  template: `<span class="note">{{ label() | t }}</span><strong class="num">{{ value() }}@if (unit()) {<small>{{ unit() | t }}</small>}</strong>`,
   host: { class: 'fig', '[style.--chars]': 'chars()' },
 })
 export class FigureComponent {

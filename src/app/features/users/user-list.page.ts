@@ -7,23 +7,24 @@ import type { User } from '../../models/user.model';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { EmptyComponent, ErrorComponent, FindComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
 import { apiMessage, fullDate } from '../../shared/format';
+import { TPipe, plural } from '../../core/i18n/i18n';
 
 @Component({
   selector: 'app-user-list',
-  imports: [RouterLink, PageHeadComponent, FindComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent],
+  imports: [TPipe, RouterLink, PageHeadComponent, FindComponent, LoadingComponent, ErrorComponent, EmptyComponent, PaginationComponent],
   template: `
     <div class="sheet">
-      <app-page-head title="Users" art="halves" [note]="total() + (total() === 1 ? ' member.' : ' members.')"><a routerLink="/users/new" class="btn">New user</a></app-page-head>
+      <app-page-head title="Users" art="halves" [note]="plural(total(), '{n} member.', '{n} members.')"><a routerLink="/users/new" class="btn">{{ 'New user' | t }}</a></app-page-head>
       <div class="bar"><app-find [query]="name()" placeholder="Search by first name" (queryChange)="onSearch($event)" /></div>
       @if (loading()) { <app-loading /> }
       @else if (error()) { <app-error [message]="error()" /> }
       @else if (users().length === 0) {
         @if (name()) { <app-empty title="No match" message="Nobody has that first name." art="web" /> }
-        @else { <app-empty title="Nobody yet" message="Register the first member."><a routerLink="/users/new" class="btn">New user</a></app-empty> }
+        @else { <app-empty title="Nobody yet" message="Register the first member."><a routerLink="/users/new" class="btn">{{ 'New user' | t }}</a></app-empty> }
       } @else {
         <div class="roll">
           @for (u of users(); track u.id) {
-            <a [routerLink]="['/users', u.id]"><span class="name">{{ u.name }} {{ u.lastName }}</span><span class="note">{{ u.email }}</span><span class="note">Joined {{ fullDate(u.createdAt) }}</span></a>
+            <a [routerLink]="['/users', u.id]"><span class="name">{{ u.name }} {{ u.lastName }}</span><span class="note">{{ u.email }}</span><span class="note">{{ 'Joined {date}' | t: { date: fullDate(u.createdAt) } }}</span></a>
           }
         </div>
         <app-pagination [meta]="pagination()" (pageChange)="onPage($event)" />
@@ -40,6 +41,7 @@ import { apiMessage, fullDate } from '../../shared/format';
   `,
 })
 export class UserListPage implements OnInit {
+  protected readonly plural = plural;
   private readonly userService = inject(UserService);
   private readonly destroyRef = inject(DestroyRef);
 
