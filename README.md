@@ -138,6 +138,7 @@ These values end up in the browser, so never put secrets here.
 | `sh tools/make-catalog.sh` | Writes the exercise catalog for the app without an account, from the compose database |
 | `npm run tauri dev` | Desktop app on top of the dev server |
 | `npm run tauri build` | Desktop installer |
+| `sh tools/build-apk.sh` | Android app in Docker, nothing for Android installed here: a signed APK in `dist/gopher-gains.apk`. Options (own signing key, servers, emulator) at the top of the script |
 | `npm run tauri android build -- --apk` | Android app (needs the Android SDK and NDK, `ANDROID_HOME` and `NDK_HOME`); the project is in `src-tauri/gen/android` |
 
 ### Desktop app
