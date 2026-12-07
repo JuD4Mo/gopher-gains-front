@@ -156,7 +156,9 @@ The built app serves itself from **http://localhost:4300** (`tauri-plugin-localh
 
 **Releases without Rust on your machine.** `.github/workflows/desktop-release.yml` builds the installers for Windows, macOS (Apple silicon and Intel) and Linux on GitHub and attaches them to a draft release. Raise `version` in `src-tauri/tauri.conf.json`, then push a tag (`git tag v0.1.0 && git push origin v0.1.0`), or run it from the Actions tab. The app talks to the servers in the repository variables `NG_APP_API_URL` and `NG_APP_KEYCLOAK_URL`; without them it uses localhost, which only works on a machine that runs the stack. The installers are not signed, so Windows warns before the first run.
 
-The icons in `src-tauri/icons` come from `src-tauri/icon-source.svg`: export it to `icon.png` (1024 px) and run `npm run tauri icon src-tauri/icon.png`.
+The icons in `src-tauri/icons` come from `src-tauri/icon-source.svg`, the gopher sticker on the dark ground. It draws the sticker as a linked image, which many converters skip (they give an empty dark square), so export it with a browser: open it in Chrome and save it as `src-tauri/icon.png` at 1024 px, then run `npm run tauri icon src-tauri/icon.png`.
+
+Android reads its own copies, in `src-tauri/gen/android/app/src/main/res`: an adaptive icon (the sticker alone on a transparent `ic_launcher_foreground`, at 60 % so no mask cuts it, over the `ic_launcher_background` colour `#121512`) and round and square ones for older phones. `tauri icon` does not write them there; copy them from `src-tauri/icons/android`. The web app's are `public/favicon.ico` and `public/icons` (`maskable-512.png` has the sticker smaller, for phones that crop it).
 
 ## Design
 
