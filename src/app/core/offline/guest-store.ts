@@ -10,6 +10,8 @@ import { page } from './local-store';
 import { SyncService } from './sync.service';
 import { lang, t } from '../i18n/i18n';
 import { findable, fold } from '../../shared/format';
+import { catalogUnilateral } from '../../shared/sides';
+import type { Side } from '../../models/exercise-set.model';
 
 const problem = (status: number, message: string, params?: Record<string, number>) => new HttpErrorResponse({ status, error: { status, message: t(message, params) } });
 
@@ -25,8 +27,8 @@ export function exerciseCatalog(english = false): Promise<Exercise[]> {
   if (!catalog) {
     catalog = import('./catalog').then(({ EXERCISES }) => EXERCISES.map(([id, name, muscleGroup, description, executionTip, nameEs, descriptionEs]) => (
       spanish && nameEs
-        ? { id, name: nameEs, originalName: name, muscleGroup: muscleGroup as MuscleGroup, description: descriptionEs ?? description, executionTip, ownerId: null, createdAt: '', updatedAt: '' }
-        : { id, name, muscleGroup: muscleGroup as MuscleGroup, description, executionTip, ownerId: null, createdAt: '', updatedAt: '' })));
+        ? { id, name: nameEs, originalName: name, muscleGroup: muscleGroup as MuscleGroup, description: descriptionEs ?? description, executionTip, ownerId: null, unilateral: catalogUnilateral(name), createdAt: '', updatedAt: '' }
+        : { id, name, muscleGroup: muscleGroup as MuscleGroup, description, executionTip, ownerId: null, unilateral: catalogUnilateral(name), createdAt: '', updatedAt: '' })));
     catalogs.set(spanish, catalog);
   }
   return catalog;
@@ -41,16 +43,27 @@ export function exerciseCatalog(english = false): Promise<Exercise[]> {
 export class GuestStore {
   private readonly sync = inject(SyncService);
 
+  /** The person's own choices for catalog exercises (by side or not), like the API's exercise_preference. */
+  async preferences(): Promise<Record<number, boolean>> {
+    return ((await (await this.sync.local()).meta.get('unilateral'))?.value as Record<number, boolean> | undefined) ?? {};
+  }
+
+  /** The catalog with the person's own choices applied. */
+  private async catalog(): Promise<Exercise[]> {
+    const prefs = await this.preferences();
+    return (await exerciseCatalog()).map((e) => (e.id in prefs ? { ...e, unilateral: prefs[e.id] } : e));
+  }
+
   /** The person's own exercises first, newest first; then the catalog, A to Z (it has no dates to order by). */
   async exercises(params: { name?: string; muscleGroup?: string; order?: string; limit?: number; page?: number; mine?: boolean } = {}): Promise<ApiResponse<Exercise[]>> {
     const own = (await (await this.sync.local()).exercises.toArray()).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-    const all = params.mine ? own : [...own, ...(await exerciseCatalog()).slice().sort((a, b) => a.name.localeCompare(b.name))];
+    const all = params.mine ? own : [...own, ...(await this.catalog()).sort((a, b) => a.name.localeCompare(b.name))];
     const rows = all.filter((e) => findable(e, params.name ?? '') && (!params.muscleGroup || e.muscleGroup === params.muscleGroup));
     return page(params.order === '2' ? rows.slice().sort((a, b) => a.name.localeCompare(b.name)) : rows, params.limit, params.page);
   }
 
   async exercise(id: number): Promise<ApiResponse<Exercise>> {
-    const e = id < 0 ? await (await this.sync.local()).exercises.get(id) : (await exerciseCatalog()).find((x) => x.id === id);
+    const e = id < 0 ? await (await this.sync.local()).exercises.get(id) : (await this.catalog()).find((x) => x.id === id);
     if (!e) throw problem(404, 'Exercise with id {id} not found', { id });
     return { status: 200, data: e };
   }
@@ -65,7 +78,7 @@ export class GuestStore {
   async createExercise(dto: CreateExerciseDto): Promise<ApiResponse<Exercise>> {
     if (await this.nameTaken(dto.name)) throw problem(409, 'There is already an exercise with this name');
     const now = new Date().toISOString();
-    const e: Exercise = { id: newLocalId(), name: dto.name.trim(), description: dto.description, executionTip: dto.executionTip, muscleGroup: dto.muscleGroup, ownerId: GUEST.id, createdAt: now, updatedAt: now };
+    const e: Exercise = { id: newLocalId(), name: dto.name.trim(), description: dto.description, executionTip: dto.executionTip, muscleGroup: dto.muscleGroup, unilateral: !!dto.unilateral, ownerId: GUEST.id, createdAt: now, updatedAt: now };
     await (await this.sync.local()).exercises.add(e);
     return { status: 201, data: e };
   }
@@ -81,12 +94,29 @@ export class GuestStore {
     return { status: 200, data: next };
   }
 
-  /** Same as the API: the best set of the 4 weeks before the last time, averaging Epley and Brzycki. */
-  async oneRepMax(exerciseId: number): Promise<ApiResponse<OneRepMax>> {
+  /** Like the API: on a catalog exercise it is the person's own choice (null goes back to the catalog's); on their own it changes the exercise. */
+  async setUnilateral(id: number, value: boolean | null): Promise<ApiResponse<Exercise>> {
+    const db = await this.sync.local();
+    if (id < 0) {
+      if (value === null) throw problem(400, 'Only catalog exercises have a personal choice to reset');
+      const e = await db.exercises.get(id);
+      if (!e) throw problem(404, 'Exercise with id {id} not found', { id });
+      await db.exercises.put({ ...e, unilateral: value, updatedAt: new Date().toISOString() });
+    } else {
+      await this.exercise(id);
+      const prefs = await this.preferences();
+      if (value === null) delete prefs[id]; else prefs[id] = value;
+      await db.meta.put({ key: 'unilateral', value: prefs });
+    }
+    return this.exercise(id);
+  }
+
+  /** Same as the API: the best set of the 4 weeks before the last time, averaging Epley and Brzycki. A side keeps only that side's sets. */
+  async oneRepMax(exerciseId: number, side?: Side): Promise<ApiResponse<OneRepMax>> {
     const db = await this.sync.local();
     const sessions = new Map((await db.sessions.toArray()).map((s) => [s.clientId, s.startTime]));
     const valid = (await db.sets.where('exerciseId').equals(exerciseId).toArray())
-      .filter((x) => sessions.has(x.sessionClientId) && x.repetitions >= 1 && x.repetitions <= 12 && x.weight > 0)
+      .filter((x) => sessions.has(x.sessionClientId) && (!side || x.side === side) && x.repetitions >= 1 && x.repetitions <= 12 && x.weight > 0)
       .map((x) => ({
         weight: x.weight, repetitions: x.repetitions, date: sessions.get(x.sessionClientId)!,
         oneRm: (x.weight * (1 + x.repetitions / 30) + x.weight / (1.0278 - 0.0278 * x.repetitions)) / 2,

@@ -2,8 +2,10 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { EffortService, convert, type EffortScale } from '../../core/services/effort.service';
 import { TPipe } from '../../core/i18n/i18n';
+import type { Side } from '../../models/exercise-set.model';
 
-export interface SetValues { weight: number; repetitions: number; rir: number | null; toFailure: boolean; scale: EffortScale; }
+/** side: the side logged, for an exercise logged by side; null otherwise. */
+export interface SetValues { weight: number; repetitions: number; rir: number | null; toFailure: boolean; scale: EffortScale; side?: Side | null; }
 
 /** Between 0 and 10, in halves. */
 const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) / 2));
@@ -14,6 +16,9 @@ const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) 
   imports: [TPipe, FormsModule],
   template: `
     <form class="entry on-field" (ngSubmit)="save()">
+      @if (picked(); as p) {
+        <div class="sides" role="group" [attr.aria-label]="'Side of this set' | t">@for (x of sides; track x) { <button type="button" [attr.aria-pressed]="p === x" (click)="picked.set(x)">{{ (x === 'left' ? 'Left' : 'Right') | t }}</button> }</div>
+      }
       <div class="cell"><label [for]="uid + 'w'">{{ 'Weight, kg' | t }}</label><div><button type="button" [attr.aria-label]="'Less weight' | t" (click)="bump(weight, -2.5)">−</button>
         <input [id]="uid + 'w'" class="num" type="number" inputmode="decimal" step="any" min="0" name="w" [(ngModel)]="weight" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'More weight' | t" (click)="bump(weight, 2.5)">+</button></div></div>
       <div class="cell"><label [for]="uid + 'r'">{{ 'Reps' | t }}</label><div><button type="button" [attr.aria-label]="'Fewer reps' | t" (click)="bump(reps, -1)">−</button>
@@ -33,6 +38,10 @@ const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) 
     </form>
   `,
   styles: `
+    .sides { grid-column: 1 / -1; display: flex; gap: 22px; }
+    .sides button { font: 700 18px/1.4 var(--sans); padding: 2px 2px 4px; min-height: 44px; color: var(--on-field-soft); border-bottom: 3px solid transparent; }
+    .sides button[aria-pressed='true'] { color: var(--on-field); border-color: var(--on-field); }
+    .sides button:hover { color: var(--on-field); text-decoration: underline; }
     .entry { background: var(--field); color: var(--on-field); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(170px, .9fr); gap: 20px; padding: 18px 20px; }
     label { font-weight: 700; font-size: 15px; }
     .cell > div:not(.ehd) { display: flex; align-items: center; border-bottom: 3px solid var(--on-field-soft); }
@@ -71,6 +80,10 @@ export class SetEntryComponent {
   protected readonly uid = `set${SetEntryComponent.count++}`;
   readonly start = input<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false, scale: 'RIR' });
   readonly label = input('Log set');
+  /** The side to log, for an exercise logged by side: shows a Left | Right choice. */
+  readonly side = input<Side | null>(null);
+  protected readonly sides: Side[] = ['left', 'right'];
+  protected readonly picked = signal<Side | null>(null);
   readonly busy = input(false);
   readonly saved = output<SetValues>();
   readonly cancel = output<void>();
@@ -87,9 +100,10 @@ export class SetEntryComponent {
   protected readonly shown = computed(() => { const r = this.rir(); return r === null ? null : convert(this.scale(), r); });
 
   constructor() {
+    effect(() => { const s = this.side(); untracked(() => this.picked.set(s)); });
     effect(() => {
       const s = this.start();
-      untracked(() => { this.weight.set(s.weight); this.reps.set(s.repetitions); this.rir.set(s.rir); this.failure.set(s.toFailure); this.scale.set(s.scale); });
+      untracked(() => { this.weight.set(s.weight); this.reps.set(s.repetitions); this.rir.set(s.rir); this.failure.set(s.toFailure); this.scale.set(s.scale); if (this.side() !== null) this.picked.set(s.side ?? this.side()); });
     });
   }
 
@@ -111,6 +125,6 @@ export class SetEntryComponent {
     const r = this.rir();
     this.bad.set(!this.failure() && r !== null && (r < 0 || r > 10));
     if (this.bad()) return;
-    this.saved.emit({ weight: Number(this.weight() ?? 0), repetitions: Number(this.reps() ?? 0), rir: r === null ? null : clamp(r), toFailure: this.failure(), scale: this.scale() });
+    this.saved.emit({ weight: Number(this.weight() ?? 0), repetitions: Number(this.reps() ?? 0), rir: r === null ? null : clamp(r), toFailure: this.failure(), scale: this.scale(), side: this.picked() });
   }
 }

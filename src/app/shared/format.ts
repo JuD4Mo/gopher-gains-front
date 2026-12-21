@@ -59,3 +59,22 @@ export function findable(e: Exercise, query: string): boolean {
   const text = fold(`${e.name} ${e.originalName ?? ''} ${e.muscleGroup} ${capital(e.muscleGroup)}`);
   return words.every((w) => text.includes(w));
 }
+
+/**
+ * The exercises that match the query, best first: names that start with it,
+ * then names that hold it as typed, then the rest; shorter names first within
+ * each, so "Aperturas" lists the plain variants before the long ones.
+ */
+export function findExercises<T extends Exercise>(list: T[], query: string): T[] {
+  const q = fold(query.trim()).replace(/\s+/g, ' ');
+  const found = list.filter((e) => findable(e, query));
+  if (!q) return found;
+  const score = (e: T) => {
+    const name = fold(e.name);
+    return name.startsWith(q) ? 0 : name.includes(q) ? 1 : 2;
+  };
+  return found
+    .map((e) => ({ e, s: score(e) }))
+    .sort((a, b) => a.s - b.s || a.e.name.length - b.e.name.length || a.e.name.localeCompare(b.e.name))
+    .map(({ e }) => e);
+}

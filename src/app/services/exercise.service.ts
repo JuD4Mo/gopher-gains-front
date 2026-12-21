@@ -6,6 +6,7 @@ import { GuestStore } from '../core/offline/guest-store';
 import { environment } from '../../environments/environment';
 import type { ApiResponse } from '../models/api-response.model';
 import type { Exercise, CreateExerciseDto, UpdateExerciseDto, OneRepMax } from '../models/exercise.model';
+import type { Side } from '../models/exercise-set.model';
 
 @Injectable({ providedIn: 'root' })
 export class ExerciseService {
@@ -33,9 +34,21 @@ export class ExerciseService {
     return this.http.get<ApiResponse<Exercise>>(`${this.baseUrl}/getById/${id}`, original ? { headers: { 'Accept-Language': 'en' } } : {});
   }
 
-  getOneRepMax(exerciseId: number, userId: number) {
-    if (this.guest()) return from(this.store.oneRepMax(exerciseId));
-    return this.http.get<ApiResponse<OneRepMax>>(`${this.baseUrl}/onerm/${exerciseId}`, { params: { userId } });
+  /** side: only that side's sets, for an exercise logged by side. */
+  getOneRepMax(exerciseId: number, userId: number, side?: Side) {
+    if (this.guest()) return from(this.store.oneRepMax(exerciseId, side));
+    return this.http.get<ApiResponse<OneRepMax>>(`${this.baseUrl}/onerm/${exerciseId}`, { params: side ? { userId, side } : { userId } });
+  }
+
+  /**
+   * Whether the person logs the exercise by side. On a catalog exercise it is
+   * their own choice, and null goes back to the catalog's; on their own
+   * exercise it changes the exercise.
+   */
+  setUnilateral(id: number, value: boolean | null) {
+    if (this.guest()) return from(this.store.setUnilateral(id, value));
+    const url = `${this.baseUrl}/unilateral/${id}`;
+    return value === null ? this.http.delete<ApiResponse<Exercise>>(url) : this.http.put<ApiResponse<Exercise>>(url, { unilateral: value });
   }
 
   /** An admin adds to the catalog; anyone else makes an exercise only they see. */

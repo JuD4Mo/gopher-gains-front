@@ -10,6 +10,8 @@ export interface Exercise {
   ownerId?: number | null;
   /** The English name of a translated catalog exercise, so it is found by either. */
   originalName?: string;
+  /** Its sets are logged per side. For a catalog exercise, the person's own choice if they made one. */
+  unilateral?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -27,6 +29,7 @@ export interface CreateExerciseDto {
   description: string;
   executionTip: string;
   muscleGroup: MuscleGroup;
+  unilateral?: boolean;
 }
 
 export interface UpdateExerciseDto {
@@ -34,4 +37,5 @@ export interface UpdateExerciseDto {
   description?: string;
   executionTip?: string;
   muscleGroup?: MuscleGroup;
+  unilateral?: boolean;
 }

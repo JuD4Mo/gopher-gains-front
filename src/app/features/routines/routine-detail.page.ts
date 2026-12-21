@@ -12,7 +12,7 @@ import type { Routine } from '../../models/routine.model';
 import { canEditRoutine } from './can-edit';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent, SleeveComponent } from '../../shared/components/ui';
-import { apiMessage, capital, findable, pad } from '../../shared/format';
+import { apiMessage, capital, findExercises, pad } from '../../shared/format';
 import { TPipe, t, plural } from '../../core/i18n/i18n';
 
 @Component({
@@ -60,6 +60,7 @@ import { TPipe, t, plural } from '../../core/i18n/i18n';
                       @for (ex of shown(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> }
                       @empty { <p class="note">{{ 'Try another name.' | t }}</p> }
                     </div>
+                    @if (shown().length < found().length) { <button type="button" class="link more" (click)="showAll.set(query())">{{ 'Show all {n}' | t: { n: found().length } }}</button> }
                     <a class="link make" routerLink="/exercises/new" [queryParams]="{ name: query().trim() || null, back: here }">{{ 'Not in the list? Make it' | t }}</a>
                   }
                 </div>
@@ -87,6 +88,7 @@ import { TPipe, t, plural } from '../../core/i18n/i18n';
     .opts button:hover { background: var(--field); color: var(--on-field); padding-left: 10px; } .opts button:hover .note, .opts button:hover .muscle { color: var(--on-field-soft); opacity: 1; }
     .opts :focus-visible { outline-offset: -3px; }
     .make { display: inline-block; margin-top: 10px; }
+    .more { display: block; margin-top: 10px; }
     .opts .name, .chosen .name { font-size: 19px; } .chosen .name { flex: 1; }
     #step-note { margin: 8px 0 0; }
     @media (max-width: 620px) { .add { grid-template-columns: minmax(0, 1fr); } }
@@ -124,12 +126,12 @@ export class RoutineDetailPage implements OnInit {
   protected readonly query = signal('');
   /** Drawing more than a thousand rows would make typing slow. */
   protected readonly max = 30;
-  /** Every word must appear, in any order: "press bench" finds "Barbell bench press". */
+  /** The query for which the whole list was asked for; typing again cuts it back to max. */
+  protected readonly showAll = signal<string | null>(null);
   protected readonly plural = plural;
-  protected readonly found = computed(() => {
-    return this.free().filter((e) => findable(e, this.query()));
-  });
-  protected readonly shown = computed(() => this.found().slice(0, this.max));
+  /** Every word must appear, in any order ("press bench" finds "Barbell bench press"), best matches first. */
+  protected readonly found = computed(() => findExercises(this.free(), this.query()));
+  protected readonly shown = computed(() => this.showAll() === this.query() ? this.found() : this.found().slice(0, this.max));
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly changeButton = viewChild<ElementRef<HTMLButtonElement>>('change');
   private id = 0;

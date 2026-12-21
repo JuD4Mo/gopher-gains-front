@@ -1,3 +1,6 @@
+/** The side of a set of an exercise logged by side. */
+export type Side = 'left' | 'right';
+
 export interface ExerciseSet {
   id: number;
   wsessionId: number;
@@ -10,6 +13,8 @@ export interface ExerciseSet {
   toFailure: boolean;
   /** How the effort was written. rir holds the value either way: RPE = 10 - RIR. */
   effortScale: 'rir' | 'rpe';
+  /** Left or right for a unilateral exercise; null (or missing) when not by side. */
+  side?: Side | null;
   createdAt: string;
   clientId?: string;
   updatedAt?: string;
@@ -23,6 +28,8 @@ export interface CreateExerciseSetDto {
   rir?: number;
   toFailure?: boolean;
   effortScale?: 'rir' | 'rpe';
+  /** Fixed once logged: a set on the wrong side is deleted and logged again. */
+  side?: Side;
   stepNumber: number;
 }
 

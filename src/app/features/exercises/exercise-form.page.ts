@@ -2,11 +2,12 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, debounceTime, of, switchMap, catchError } from 'rxjs';
+import { Subject, debounceTime, forkJoin, of, switchMap, catchError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
 import type { MuscleGroup } from '../../models/api-response.model';
 import type { CreateExerciseDto, Exercise, OneRepMax } from '../../models/exercise.model';
+import type { Side } from '../../models/exercise-set.model';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, type Art } from '../../shared/components/ui';
 import { apiMessage, capital, fold } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
@@ -32,8 +33,22 @@ const LIKE = 8;
               @if (mine()) { <span class="tag own">{{ 'Your own' | t }}</span> }
             </div>
             @if (mine()) { <p class="note">{{ 'Only you see this exercise.' | t }} <button type="button" class="link" (click)="editing.set(true)">{{ 'Edit' | t }}</button></p> }
+            <section class="side">
+              <p>{{ (unilateral() ? 'You log this exercise by side: left and right.' : 'You log this exercise with both sides together.') | t }}</p>
+              <button type="button" class="link" [disabled]="savingSide()" (click)="toggleSide()">{{ (unilateral() ? 'Log both sides together' : 'Log by side') | t }}</button>
+              @if (catalog()) { <p class="note">{{ 'Only for you: it does not change the exercise for anyone else.' | t }}</p> }
+            </section>
             <section class="rm" [attr.aria-label]="'Estimated one-rep max' | t">
-              @if (oneRm(); as r) {
+              @if (rmSides(); as rs) {
+                <p class="note">{{ 'Your estimated 1RM' | t }}</p>
+                <div class="pair">
+                  @for (x of rs; track x.side) {
+                    <div><p class="note">{{ x.side === 'left' ? ('Left' | t) : ('Right' | t) }}</p><p class="num big">{{ x.rm.oneRm }}<small>kg</small></p>
+                      <p class="note">{{ '{weight} kg × {reps} on {day}' | t: { weight: x.rm.weight, reps: x.rm.repetitions, day: day(x.rm.date) } }}</p></div>
+                  }
+                </div>
+                <p class="note">{{ 'Uses your best set of 1 to 12 reps of each side in the 4 weeks before you last did this exercise.' | t }}</p>
+              } @else if (oneRm(); as r) {
                 <p class="note">{{ 'Your estimated 1RM' | t }}</p>
                 <p class="num big">{{ r.oneRm }}<small>kg</small></p>
                 <p class="note">{{ 'From {weight} kg × {reps} on {day}. Uses your best set of 1 to 12 reps in the 4 weeks before you last did this exercise.' | t: { weight: r.weight, reps: r.repetitions, day: day(r.date) } }}</p>
@@ -86,6 +101,7 @@ const LIKE = 8;
                   }
                 </div>
               </fieldset>
+              <label class="check"><input type="checkbox" name="unilateral" [checked]="unilateral()" (change)="unilateral.set($any($event.target).checked)" />{{ 'Unilateral: log each side (left and right)' | t }}</label>
               <label class="fld"><span>{{ 'Description' | t }} <small class="note">{{ 'optional' | t }}</small></span><textarea class="in" rows="3" [(ngModel)]="description" name="description" maxlength="2000"></textarea></label>
               <label class="fld"><span>{{ 'How to do it well' | t }} <small class="note">{{ 'optional' | t }}</small></span><textarea class="in" rows="3" [(ngModel)]="tip" name="tip" maxlength="4000"></textarea></label>
               <div class="acts">
@@ -117,6 +133,12 @@ const LIKE = 8;
     .rm p { margin: 0; }
     .rm .big { font-size: clamp(56px, 6vw, 92px); line-height: 1.05; }
     .rm .big small { font-size: .34em; font-weight: 600; padding-left: .15em; }
+    .side { display: grid; gap: 4px; justify-items: start; max-width: 60ch; }
+    .side p { margin: 0; font-size: 18px; }
+    .side .note { font-size: 15px; }
+    .pair { display: flex; flex-wrap: wrap; gap: 12px 48px; }
+    .check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 17px; cursor: pointer; }
+    .check input { width: 20px; height: 20px; flex: none; appearance: auto; padding: 0; }
     .like { display: grid; gap: 12px; justify-items: start; max-width: 60ch; }
     .like .lead { margin: 0; font-weight: 700; font-size: 17px; }
     .like ul { list-style: none; margin: 0; padding: 0; width: 100%; border-top: 1px solid var(--hair); }
@@ -156,6 +178,10 @@ export class ExerciseFormPage implements OnInit {
   /** A different drawing for different exercises, so the pages do not all look alike. */
   protected readonly plate = signal<Art>('bell');
   protected readonly oneRm = signal<OneRepMax | null>(null);
+  /** The 1RM of each side, for an exercise logged by side; null when there is none. */
+  protected readonly rmSides = signal<{ side: Side; rm: OneRepMax }[] | null>(null);
+  protected readonly unilateral = signal(false);
+  protected readonly savingSide = signal(false);
   protected readonly rmChecked = signal(false);
   protected day(iso: string): string { return new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' }); }
 
@@ -199,19 +225,40 @@ export class ExerciseFormPage implements OnInit {
     }
     this.isEdit.set(true);
     this.editing.set(this.auth.isAdmin());
-    const me = this.auth.me()?.id;
-    if (me && !this.auth.isAdmin()) this.exerciseService.getOneRepMax(this.editId, me).subscribe({
-      next: ({ data }) => { this.oneRm.set(data); this.rmChecked.set(true); },
-      error: () => this.rmChecked.set(true), // no sets yet
-    });
     this.load();
+  }
+
+  /** The estimate of all sets, and of each side when the exercise is logged by side. */
+  private loadRm() {
+    const me = this.auth.me()?.id;
+    if (!me || this.auth.isAdmin()) return;
+    // A 404 means no sets yet.
+    const rm = (side?: Side) => this.exerciseService.getOneRepMax(this.editId, me, side).pipe(catchError(() => of(null)));
+    forkJoin({
+      all: rm(),
+      left: this.unilateral() ? rm('left') : of(null),
+      right: this.unilateral() ? rm('right') : of(null),
+    }).subscribe(({ all, left, right }) => {
+      this.oneRm.set(all?.data ?? null);
+      const sides = [{ side: 'left' as const, rm: left?.data }, { side: 'right' as const, rm: right?.data }].filter((x): x is { side: Side; rm: OneRepMax } => !!x.rm);
+      this.rmSides.set(sides.length ? sides : null);
+      this.rmChecked.set(true);
+    });
+  }
+
+  protected toggleSide() {
+    this.savingSide.set(true); this.error.set(null);
+    this.exerciseService.setUnilateral(this.editId, !this.unilateral()).subscribe({
+      next: ({ data }) => { this.savingSide.set(false); this.exercise.set({ ...this.exercise()!, unilateral: data.unilateral }); this.unilateral.set(!!data.unilateral); this.loadRm(); },
+      error: (err) => { this.savingSide.set(false); this.error.set(apiMessage(err)); },
+    });
   }
 
   private load() {
     this.loading.set(true);
     // Admins edit the catalog as it is stored, in English.
     this.exerciseService.getById(this.editId, this.auth.isAdmin()).subscribe({
-      next: ({ data }) => { this.fill(data); this.loading.set(false); },
+      next: ({ data }) => { this.fill(data); this.loading.set(false); this.loadRm(); },
       error: (err) => { this.error.set(apiMessage(err)); this.loading.set(false); },
     });
   }
@@ -219,7 +266,7 @@ export class ExerciseFormPage implements OnInit {
   private fill(e: Exercise) {
     this.exercise.set(e);
     this.name.set(e.name); this.description.set(e.description);
-    this.tip.set(e.executionTip); this.muscle.set(e.muscleGroup);
+    this.tip.set(e.executionTip); this.muscle.set(e.muscleGroup); this.unilateral.set(!!e.unilateral);
   }
 
   protected onName(text: string) {
@@ -263,7 +310,7 @@ export class ExerciseFormPage implements OnInit {
     const muscleGroup = this.muscle();
     const name = this.name().trim();
     if (!name || !muscleGroup) { this.error.set('Write a name and choose a muscle group.'); return; }
-    const dto: CreateExerciseDto = { name, description: this.description().trim(), executionTip: this.tip().trim(), muscleGroup };
+    const dto: CreateExerciseDto = { name, description: this.description().trim(), executionTip: this.tip().trim(), muscleGroup, unilateral: this.unilateral() };
     this.submitting.set(true); this.error.set(null);
     (this.isEdit() ? this.exerciseService.update(this.editId, dto) : this.exerciseService.create(dto)).subscribe({
       next: ({ data }) => {

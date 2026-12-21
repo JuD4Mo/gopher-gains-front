@@ -10,8 +10,9 @@ import type { WorkoutSession } from '../../models/session.model';
 import type { ExerciseSet } from '../../models/exercise-set.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
 import { number } from '../../shared/format';
+import { oneRm } from '../../shared/sides';
 import { catchError, of, forkJoin } from 'rxjs';
-import { TPipe, locale } from '../../core/i18n/i18n';
+import { TPipe, locale, t } from '../../core/i18n/i18n';
 
 interface WeekBar { label: string; volume: number; pct: number; }
 interface RecordRow { name: string; weight: string; date: string; oneRm: number; }
@@ -178,26 +179,31 @@ export class ProgressPage implements OnInit {
 
     const rows: RecordRow[] = [];
     for (const ex of exercises) {
-      const list = byExercise.get(ex.id);
-      if (!list || list.length === 0) continue;
-      let best: ExerciseSet | null = null;
-      let best1RM = -1;
-      // Same estimate as the API: Epley and Brzycki averaged, only sets of 1 to 12 reps.
-      for (const s of list) {
-        if (s.repetitions < 1 || s.repetitions > 12 || s.weight <= 0) continue;
-        const rm = (s.weight * (1 + s.repetitions / 30) + s.weight / (1.0278 - 0.0278 * s.repetitions)) / 2;
-        if (rm > best1RM) { best1RM = rm; best = s; }
+      const all = byExercise.get(ex.id);
+      if (!all || all.length === 0) continue;
+      // By side, each side has its own record; sets logged before that stay together.
+      const groups: [string, ExerciseSet[]][] = all.some((s) => s.side)
+        ? [[ex.name, all.filter((s) => !s.side)], [`${ex.name} · ${t('Left')}`, all.filter((s) => s.side === 'left')], [`${ex.name} · ${t('Right')}`, all.filter((s) => s.side === 'right')]]
+        : [[ex.name, all]];
+      for (const [name, list] of groups) {
+        let best: ExerciseSet | null = null;
+        let best1RM = -1;
+        // Same estimate as the API: Epley and Brzycki averaged, only sets of 1 to 12 reps.
+        for (const s of list) {
+          const rm = oneRm(s.weight, s.repetitions);
+          if (rm !== null && rm > best1RM) { best1RM = rm; best = s; }
+        }
+        if (!best) continue;
+        const date = best.createdAt ? new Date(best.createdAt) : null;
+        rows.push({
+          name,
+          weight: `${best.weight} kg × ${best.repetitions}`,
+          oneRm: Math.round(best1RM * 10) / 10,
+          date: date && !isNaN(date.getTime())
+            ? date.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+            : '—',
+        });
       }
-      if (!best) continue;
-      const date = best.createdAt ? new Date(best.createdAt) : null;
-      rows.push({
-        name: ex.name,
-        weight: `${best.weight} kg × ${best.repetitions}`,
-        oneRm: Math.round(best1RM * 10) / 10,
-        date: date && !isNaN(date.getTime())
-          ? date.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
-          : '—',
-      });
     }
     this.records.set(rows.sort((a, b) => b.oneRm - a.oneRm).slice(0, 8));
   }

@@ -1,4 +1,5 @@
 import type { Exercise } from '../../models/exercise.model';
+import type { Side } from '../../models/exercise-set.model';
 import Dexie, { type Table } from 'dexie';
 import type { SessionStatus } from '../../models/api-response.model';
 import type { Routine } from '../../models/routine.model';
@@ -37,6 +38,8 @@ export interface LocalSet {
   rir: number;
   toFailure: boolean;
   effortScale: 'rir' | 'rpe';
+  /** Left or right for a unilateral exercise. Not indexed, so no new schema version. */
+  side?: Side | null;
   createdAt: string;
   updatedAt: string;
   dirty: 0 | 1;

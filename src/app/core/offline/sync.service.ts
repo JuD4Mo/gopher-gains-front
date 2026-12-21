@@ -6,7 +6,7 @@ import type { ApiResponse, SessionStatus } from '../../models/api-response.model
 import { LocalDb, type LocalSession, type LocalSet } from './local-db';
 
 interface PulledSession { id: number; clientId: string; userId: number; startTime: string; endTime: string | null; status: SessionStatus; observations: string | null; routineId: number | null; updatedAt: string; }
-interface PulledSet { id: number; clientId: string; sessionClientId: string; exerciseId: number; stepNumber: number; weight: number; repetitions: number; rir: number; toFailure: boolean; effortScale: 'rir' | 'rpe'; createdAt: string; updatedAt: string; }
+interface PulledSet { id: number; clientId: string; sessionClientId: string; exerciseId: number; stepNumber: number; weight: number; repetitions: number; rir: number; toFailure: boolean; effortScale: 'rir' | 'rpe'; side?: 'left' | 'right' | null; createdAt: string; updatedAt: string; }
 interface Pull { sessions: PulledSession[]; sets: PulledSet[]; deletes: { kind: 'session' | 'set'; clientId: string }[]; cursor: number; }
 
 /** guest: without an account, the data stays on this device and nothing syncs. */
@@ -183,7 +183,7 @@ export class SyncService {
       sets: sets.map((s) => ({
         clientId: s.clientId, sessionClientId: s.sessionClientId, exerciseId: s.exerciseId, stepNumber: s.stepNumber,
         weight: s.weight, repetitions: s.repetitions, rir: s.rir, toFailure: s.toFailure, effortScale: s.effortScale,
-        createdAt: s.createdAt, updatedAt: s.updatedAt,
+        side: s.side ?? '', createdAt: s.createdAt, updatedAt: s.updatedAt,
       })),
       deletes,
     }));
@@ -221,7 +221,7 @@ export class SyncService {
         const row: LocalSet = {
           clientId: s.clientId, id: s.id, localId: local?.localId ?? null, sessionClientId: s.sessionClientId,
           exerciseId: s.exerciseId, stepNumber: s.stepNumber, weight: s.weight, repetitions: s.repetitions,
-          rir: s.rir, toFailure: s.toFailure, effortScale: s.effortScale, createdAt: s.createdAt, updatedAt: s.updatedAt,
+          rir: s.rir, toFailure: s.toFailure, effortScale: s.effortScale, side: s.side ?? null, createdAt: s.createdAt, updatedAt: s.updatedAt,
           dirty: 0, rev: local?.rev ?? 0,
         };
         await db.sets.put(row);
