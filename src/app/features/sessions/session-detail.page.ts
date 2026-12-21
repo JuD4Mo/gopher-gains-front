@@ -186,6 +186,10 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
       .clock .num { font-size: 30px; }
       .tally { gap: 2px 16px; padding: 8px 0; margin-bottom: 12px; font-size: 13px; }
       .ex { padding: 6px 0 22px; }
+      /* The name takes the whole line; its actions go under it. */
+      .exh { flex-wrap: wrap; gap: 0 22px; justify-content: flex-start; }
+      .exh .tog { flex-basis: 100%; }
+      .exh > .link { min-height: 44px; }
     }
   `,
 })
