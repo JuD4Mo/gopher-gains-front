@@ -14,6 +14,11 @@ const problem = (status: number, message: string) => new HttpErrorResponse({ sta
 const notFound = (what: string) => problem(404, t('{what} not found', { what }));
 const locked = () => problem(409, t('This session is finished, so its sets cannot change.'));
 
+/** Same as the API: a blank note is dropped. */
+function withoutBlank(notes: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(notes).filter(([, v]) => v.trim()));
+}
+
 export function page<T>(rows: T[], limit?: number, pageNo?: number): ApiResponse<T[]> {
   const perPage = limit && limit > 0 ? limit : PAGE;
   const pageCount = Math.ceil(rows.length / perPage);
@@ -31,7 +36,7 @@ export class LocalStore {
   private readonly sync = inject(SyncService);
 
   private session(s: LocalSession): WorkoutSession {
-    return { id: s.id ?? s.localId!, userId: s.userId, startTime: s.startTime, endTime: s.endTime, status: s.status, observations: s.observations, routineId: s.routineId, clientId: s.clientId, updatedAt: s.updatedAt };
+    return { id: s.id ?? s.localId!, userId: s.userId, startTime: s.startTime, endTime: s.endTime, status: s.status, observations: s.observations, routineId: s.routineId, exerciseNotes: s.exerciseNotes ?? {}, clientId: s.clientId, updatedAt: s.updatedAt };
   }
 
   private set(s: LocalSet, sessionId: number): ExerciseSet {
@@ -91,6 +96,7 @@ export class LocalStore {
       status: dto.status ?? s.status,
       endTime: dto.endTime ?? s.endTime,
       observations: dto.observations ?? s.observations,
+      exerciseNotes: dto.exerciseNotes ? withoutBlank(dto.exerciseNotes) : s.exerciseNotes ?? {},
       updatedAt: new Date().toISOString(), dirty: 1, rev: s.rev + 1,
     };
     await db.sessions.put(next);

@@ -19,6 +19,8 @@ export interface LocalSession {
   status: SessionStatus;
   observations: string | null;
   routineId: number | null;
+  /** A note on each exercise trained, by exercise id. Not indexed. */
+  exerciseNotes?: Record<string, string>;
   updatedAt: string;
   /** 1: changed here and not sent yet. A number, because IndexedDB cannot index booleans. */
   dirty: 0 | 1;

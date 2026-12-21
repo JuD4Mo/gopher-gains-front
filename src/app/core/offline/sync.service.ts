@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import type { ApiResponse, SessionStatus } from '../../models/api-response.model';
 import { LocalDb, type LocalSession, type LocalSet } from './local-db';
 
-interface PulledSession { id: number; clientId: string; userId: number; startTime: string; endTime: string | null; status: SessionStatus; observations: string | null; routineId: number | null; updatedAt: string; }
+interface PulledSession { id: number; clientId: string; userId: number; startTime: string; endTime: string | null; status: SessionStatus; observations: string | null; routineId: number | null; exerciseNotes?: Record<string, string>; updatedAt: string; }
 interface PulledSet { id: number; clientId: string; sessionClientId: string; exerciseId: number; stepNumber: number; weight: number; repetitions: number; rir: number; toFailure: boolean; effortScale: 'rir' | 'rpe'; side?: 'left' | 'right' | null; createdAt: string; updatedAt: string; }
 interface Pull { sessions: PulledSession[]; sets: PulledSet[]; deletes: { kind: 'session' | 'set'; clientId: string }[]; cursor: number; }
 
@@ -178,7 +178,7 @@ export class SyncService {
     await firstValueFrom(this.http.post(`${this.api}/sync/push`, {
       sessions: sessions.map((s) => ({
         clientId: s.clientId, startTime: s.startTime, endTime: s.endTime, status: s.status,
-        observations: s.observations, routineId: s.routineId, updatedAt: s.updatedAt,
+        observations: s.observations, routineId: s.routineId, exerciseNotes: s.exerciseNotes ?? {}, updatedAt: s.updatedAt,
       })),
       sets: sets.map((s) => ({
         clientId: s.clientId, sessionClientId: s.sessionClientId, exerciseId: s.exerciseId, stepNumber: s.stepNumber,
@@ -210,7 +210,7 @@ export class SyncService {
         const row: LocalSession = {
           clientId: s.clientId, id: s.id, localId: local?.localId ?? null, userId: s.userId,
           startTime: s.startTime, endTime: s.endTime, status: s.status, observations: s.observations,
-          routineId: s.routineId, updatedAt: s.updatedAt, dirty: 0, rev: local?.rev ?? 0,
+          routineId: s.routineId, exerciseNotes: s.exerciseNotes ?? {}, updatedAt: s.updatedAt, dirty: 0, rev: local?.rev ?? 0,
         };
         await db.sessions.put(row);
       }

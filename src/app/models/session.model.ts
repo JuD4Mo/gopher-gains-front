@@ -9,6 +9,8 @@ export interface WorkoutSession {
   observations: string | null;
   /** The routine this session follows, if any. */
   routineId: number | null;
+  /** A note on each exercise trained, by exercise id. */
+  exerciseNotes?: Record<string, string>;
   /** Made up by the device that created it, so it can sync before it has an id. */
   clientId?: string;
   updatedAt?: string;
@@ -25,4 +27,6 @@ export interface UpdateWorkoutSessionDto {
   status?: SessionStatus;
   endTime?: string;
   observations?: string;
+  /** Replaces all the notes on exercises; a blank note is dropped. */
+  exerciseNotes?: Record<string, string>;
 }

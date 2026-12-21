@@ -160,6 +160,18 @@ export class GuestStore {
     return { status: 200, data: next };
   }
 
+  /** Like the API: its exercises go too; sessions that followed it stay, without the routine. */
+  async deleteRoutine(id: number): Promise<ApiResponse<void>> {
+    const db = await this.sync.local();
+    await this.routine(id);
+    await db.transaction('rw', db.routines, db.moves, db.sessions, async () => {
+      await db.moves.where('routineId').equals(id).delete();
+      await db.routines.delete(id);
+      await db.sessions.filter((s) => s.routineId === id).modify({ routineId: null });
+    });
+    return { status: 204, data: undefined };
+  }
+
   async moves(routineId: number): Promise<ApiResponse<RoutineExercise[]>> {
     const db = await this.sync.local();
     await this.routine(routineId);

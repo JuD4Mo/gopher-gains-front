@@ -104,6 +104,11 @@ export class GuestAdopt {
         await db.sessions.bulkPut(sessions.map((s) => ({
           ...s, id: null, userId, dirty: 1 as const, rev: s.rev + 1,
           routineId: s.routineId === null ? null : made.get(s.routineId)?.id ?? null,
+          // Notes follow their exercise to its id on the API.
+          exerciseNotes: Object.fromEntries(Object.entries(s.exerciseNotes ?? {}).flatMap(([id, note]) => {
+            const to = exerciseId.get(Number(id));
+            return to ? [[String(to), note]] : [];
+          })),
         })));
         await db.sets.bulkPut(keep.map((x) => ({ ...x, id: null, exerciseId: exerciseId.get(x.exerciseId)!, dirty: 1 as const, rev: x.rev + 1 })));
       });

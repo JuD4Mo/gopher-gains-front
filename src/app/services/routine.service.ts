@@ -40,4 +40,10 @@ export class RoutineService {
     if (this.guest()) return from(this.store.updateRoutine(id, dto));
     return this.http.patch<ApiResponse<Routine>>(`${this.baseUrl}/update/${id}`, dto);
   }
+
+  /** Its exercises go too; sessions that followed it stay, without the routine. */
+  delete(id: number) {
+    if (this.guest()) return from(this.store.deleteRoutine(id));
+    return this.http.delete<ApiResponse<void>>(`${this.baseUrl}/delete/${id}`);
+  }
 }

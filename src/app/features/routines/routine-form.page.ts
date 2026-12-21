@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -8,12 +8,13 @@ import type { CreateRoutineDto } from '../../models/routine.model';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, SleeveComponent } from '../../shared/components/ui';
 import { apiMessage } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
-import { TPipe } from '../../core/i18n/i18n';
+import { TPipe, t } from '../../core/i18n/i18n';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 
 /** Creates a routine, or edits one at /routines/:id/edit. */
 @Component({
   selector: 'app-routine-form',
-  imports: [TPipe, RouterLink, FormsModule, PageHeadComponent, PlateComponent, SleeveComponent, ErrorComponent, LoadingComponent],
+  imports: [TPipe, RouterLink, FormsModule, PageHeadComponent, PlateComponent, SleeveComponent, ErrorComponent, LoadingComponent, ConfirmDialogComponent],
   template: `
     <div class="sheet">
       <a [routerLink]="back()" class="back">{{ (isEdit() ? 'Back to the routine' : 'Back to routines') | t }}</a>
@@ -40,12 +41,24 @@ import { TPipe } from '../../core/i18n/i18n';
               <button class="btn big" [disabled]="submitting()">{{ (submitting() ? 'Saving' : isEdit() ? 'Save changes' : 'Create routine') | t }}</button>
               <a [routerLink]="back()" class="link">{{ 'Cancel' | t }}</a>
             </div>
+            @if (isEdit()) {
+              <section class="danger">
+                <h2 class="shout h2">{{ 'Delete this routine' | t }}</h2>
+                <p class="note">{{ 'Its exercises leave with it. Workouts you already did with it stay.' | t }}</p>
+                <button type="button" class="btn bad" [disabled]="submitting()" (click)="confirmDelete()">{{ 'Delete routine' | t }}</button>
+              </section>
+            }
           </div>
-          @if (isEdit()) { <div><app-sleeve [seed]="id()" [title]="name() || ('Untitled' | t)" /></div> }
+          @if (isEdit()) { <div class="aside"><app-sleeve [seed]="id()" [title]="name() || ('Untitled' | t)" /></div> }
           @else { <app-plate art="bloom" /> }
         </form>
       }
     </div>
+    <app-confirm-dialog />
+  `,
+  styles: `
+    .danger { display: grid; gap: 10px; justify-items: start; margin-top: 40px; padding-top: 22px; border-top: 1px solid var(--hair); }
+    .danger p { margin: 0; }
   `,
 })
 export class RoutineFormPage implements OnInit {
@@ -65,6 +78,8 @@ export class RoutineFormPage implements OnInit {
   protected readonly description = signal('');
   protected readonly frequency = signal(3);
   protected readonly type = signal<RoutineType>('customized');
+
+  private readonly dialog = viewChild.required(ConfirmDialogComponent);
 
   protected back(): string { return this.isEdit() ? `/routines/${this.id()}` : '/routines'; }
 
@@ -94,6 +109,21 @@ export class RoutineFormPage implements OnInit {
         this.router.navigate(['/routines', res.data.id]);
       },
       error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
+    });
+  }
+
+  protected confirmDelete() {
+    this.dialog().open({
+      title: 'Delete routine?',
+      message: t('{name} and its list of exercises are deleted. Workouts you already did with it stay.', { name: this.name() || t('This routine') }),
+      confirmText: 'Delete routine',
+      onConfirm: () => {
+        this.submitting.set(true);
+        this.routineService.delete(this.id()).subscribe({
+          next: () => { this.toast.show('Routine deleted'); this.router.navigate(['/routines']); },
+          error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
+        });
+      },
     });
   }
 }

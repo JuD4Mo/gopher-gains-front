@@ -19,6 +19,7 @@ import { apiMessage, capital, fullDate, number, pad, weekday, findExercises } fr
 import { ToastService } from '../../shared/services/toast.service';
 import { SetEntryComponent, type SetValues } from './set-entry.component';
 import { bySetThenSide, firstSide, nextSlot, rememberFirstSide } from '../../shared/sides';
+import { sessionText } from '../../shared/share-text';
 import { TPipe, locale, t, plural } from '../../core/i18n/i18n';
 
 interface Block { id: number; name: string; muscle: string; unilateral: boolean; sets: ExerciseSet[]; }
@@ -57,7 +58,7 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
               @if (open()) { <button type="button" class="link" [disabled]="busy()" (click)="toggleSide(b)" [attr.aria-label]="(b.unilateral ? 'Log {name} with both sides together' : 'Log {name} by side') | t: { name: b.name }">{{ (b.unilateral ? 'Both sides together' : 'Log by side') | t }}</button> }
               @if (b.sets.length && open()) { <button type="button" class="link bad" (click)="confirmDeleteExercise(b)" [attr.aria-label]="'Delete all sets of {name}' | t: { name: b.name }">{{ 'Delete all' | t }}</button> }
             </div>
-            @if (open() && !closed().has(b.id)) { @if (lastTime()[b.id]; as lt) { <p class="note last">{{ 'Last time, {date}: {sets}' | t: { date: lt.date, sets: lt.text } }}</p> } }
+            @if (open() && !closed().has(b.id)) { @if (lastTime()[b.id]; as lt) { <p class="note last">{{ 'Last time, {date}: {sets}' | t: { date: lt.date, sets: lt.text } }}@if (lt.note) { <span class="lastnote">{{ 'Your note: {note}' | t: { note: lt.note } }}</span> }</p> } }
             @if (!closed().has(b.id)) {
               @if (b.sets.length) {
                 <table>
@@ -76,6 +77,9 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
                   </tbody>
                 </table>
               }
+              @if (noteFor(b.id) || noteOpen().has(b.id)) {
+                <label class="fld exnote"><span>{{ 'Note on {name}, saved when you leave the box' | t: { name: b.name } }}</span><textarea class="in" rows="2" [placeholder]="'Seat height, how it felt…' | t" [ngModel]="noteFor(b.id)" (ngModelChange)="draftNote(b.id, $event)" (blur)="saveExerciseNote(b.id)"></textarea></label>
+              } @else if (b.sets.length || open()) { <button type="button" class="link addnote" (click)="openNote(b.id)" [attr.aria-label]="'Add a note on {name}' | t: { name: b.name }">{{ 'Add a note' | t }}</button> }
               @if (adding() === b.id) { <app-set-entry [start]="addStart()" [side]="addSide()" [busy]="busy()" (saved)="addSet($event)" (cancel)="adding.set(0)" /> }
               @else if (open()) {
                 <div class="acts"><button type="button" class="btn line plus" (click)="startAdd(b.id)">{{ logLabel(b) }}</button>
@@ -105,7 +109,10 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
             <span class="lab">{{ 'Energy, kept on this screen only' | t }}</span>
             <div class="pick">@for (n of [1, 2, 3, 4, 5]; track n) { <label><input type="radio" name="energy" [checked]="energy() === n" (change)="energy.set(n)" /><span>{{ n }}</span></label> }</div>
           </div>
-          @if (s.status === 'in_progress') { <button type="button" class="btn big wide" [disabled]="busy()" (click)="finish()">{{ 'Finish workout' | t }}</button> }
+          <div class="share">
+            @if (sets().length) { <button type="button" class="btn line wide" (click)="share()">{{ (s.status === 'in_progress' ? 'Share what I have done so far' : 'Share workout') | t }}</button> }
+            @if (s.status === 'in_progress') { <button type="button" class="btn big wide" [disabled]="busy()" (click)="finish()">{{ 'Finish workout' | t }}</button> }
+          </div>
         </section>
       }
     </div>
@@ -155,6 +162,10 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
     .end { display: grid; grid-template-columns: 2fr 1.2fr 1fr; gap: 24px 46px; align-items: end; padding-top: 44px; }
     .lab { font-weight: 700; font-size: 15px; }
     .last { margin: -4px 0 12px; }
+    .lastnote { display: block; font-style: italic; }
+    .exnote { margin: 12px 0; max-width: 60ch; }
+    .addnote { display: inline-block; margin: 8px 0 12px; }
+    .share { display: grid; gap: 14px; align-content: start; }
     .rest { position: fixed; z-index: 50; right: 24px; bottom: 24px; display: flex; align-items: center; gap: 6px 12px; padding: 10px 12px 10px 18px; background: var(--field); color: var(--on-field); box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
     .rest .num { font-size: 34px; min-width: 2.6em; }
     .rest button { min-width: 48px; min-height: 48px; padding: 0 10px; font-weight: 700; border: 2px solid var(--on-field-soft); }
@@ -229,10 +240,11 @@ export class SessionDetailPage implements OnInit {
   private readonly history = signal<Record<number, ExerciseSet[]>>({});
   private readonly asked = new Set<number>();
   protected readonly lastTime = computed(() => {
-    const out: Record<number, { date: string; text: string }> = {};
+    const out: Record<number, { date: string; text: string; note: string }> = {};
     for (const [id, sets] of Object.entries(this.history())) {
       if (!sets.length) continue;
       out[+id] = {
+        note: this.allSessions().find((x) => x.id === sets[0].wsessionId)?.exerciseNotes?.[id] ?? '',
         date: new Date(sets[0].createdAt).toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
         text: sets.map((s) => `${s.side ? `${t(s.side === 'left' ? 'L' : 'R')} ` : ''}${s.weight} kg × ${s.repetitions}`).join(' · '),
       };
@@ -527,6 +539,59 @@ export class SessionDetailPage implements OnInit {
         error: (err) => { this.fail(err); this.loadSets(); },
       }),
     });
+  }
+
+  /** Notes on each exercise being written, before they are saved. */
+  protected readonly noteDrafts = signal<Record<number, string>>({});
+  /** Exercises whose note box was opened, though still empty. */
+  protected readonly noteOpen = signal<Set<number>>(new Set());
+
+  protected noteFor(id: number): string {
+    return this.noteDrafts()[id] ?? this.session()?.exerciseNotes?.[id] ?? '';
+  }
+
+  protected openNote(id: number) {
+    this.noteOpen.update((x) => new Set(x).add(id));
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLTextAreaElement>(`#ex${id} .exnote textarea`)?.focus(), { injector: this.injector });
+  }
+
+  protected draftNote(id: number, text: string) { this.noteDrafts.update((d) => ({ ...d, [id]: text })); }
+
+  /** Saved with the session, like its notes, also once it is finished. */
+  protected saveExerciseNote(id: number) {
+    const s = this.session();
+    const text = (this.noteDrafts()[id] ?? '').trim();
+    if (!s || !(id in this.noteDrafts()) || text === (s.exerciseNotes?.[id] ?? '')) return;
+    const exerciseNotes: Record<string, string> = { ...(s.exerciseNotes ?? {}), [id]: text };
+    if (!text) delete exerciseNotes[id];
+    this.sessionService.update(this.id, { exerciseNotes }).subscribe({
+      next: () => {
+        this.session.update((x) => (x ? { ...x, exerciseNotes } : x));
+        this.noteDrafts.update((d) => { const n = { ...d }; delete n[id]; return n; });
+        this.toast.show('Note saved');
+      },
+      error: this.fail,
+    });
+  }
+
+  /** What was logged so far, as a message: the phone's share sheet, or else copied. */
+  protected async share() {
+    const s = this.session();
+    if (!s) return;
+    const heading = `${s.observations || t('Workout session')} · ${fullDate(s.startTime)}`;
+    const text = sessionText(heading, this.blocks().map((b) => ({ name: b.name, note: this.noteFor(b.id), sets: b.sets })));
+    if (navigator.share) {
+      try { await navigator.share({ text }); return; } catch (err) { if ((err as Error)?.name === 'AbortError') return; }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Older web views: copy through a hidden box.
+      const box = document.createElement('textarea');
+      box.value = text; box.style.position = 'fixed'; box.style.opacity = '0';
+      document.body.appendChild(box); box.select(); document.execCommand('copy'); box.remove();
+    }
+    this.toast.show('Copied. Paste it in any chat');
   }
 
   protected saveNotes() {
