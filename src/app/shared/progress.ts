@@ -40,6 +40,24 @@ export function bestPerSession(sets: ExerciseSet[], startOf: Map<number, string>
   return lines.sort((a, b) => time(b.points.at(-1)!.date) - time(a.points.at(-1)!.date));
 }
 
+/**
+ * How many lines went up in the last `days` days: their last point, if it is
+ * that recent, against the last point from before. Heavier wins; at the same
+ * weight, more reps. Lines with nothing recent or nothing older are left out.
+ */
+export function goingUp(lines: ProgressLine[], now: number, days = 28): { up: number; total: number } {
+  const since = now - days * 86400000;
+  let up = 0, total = 0;
+  for (const l of lines) {
+    const last = l.points.at(-1);
+    const before = l.points.filter((p) => Date.parse(p.date) < since).at(-1);
+    if (!last || !before || Date.parse(last.date) < since) continue;
+    total += 1;
+    if (last.weight > before.weight || (last.weight === before.weight && last.reps > before.reps)) up += 1;
+  }
+  return { up, total };
+}
+
 /** Compares a set with the set of the same number and side last time; null when there was none. */
 export function compareSet(today: ExerciseSet, last: ExerciseSet[]): SetMark | null {
   const same = last.find((s) => s.stepNumber === today.stepNumber && (s.side ?? null) === (today.side ?? null));

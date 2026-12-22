@@ -226,18 +226,13 @@ export const ES: Record<string, string> = {
   'An administrator has not added any yet.': 'Un administrador todavía no ha agregado ninguno.',
 
   // Progress
-  'Weight per week': 'Peso por semana',
-  'Kilos times reps. The date is the Monday of each week.': 'Kilos por repeticiones. La fecha es el lunes de cada semana.',
   'Best sets': 'Mejores series',
   'Every set you logged.': 'Cada serie que registraste.',
   'Some of the history could not be loaded. Check that the API is running.': 'No se pudo cargar parte del historial. Revisa que la API esté corriendo.',
-  'First week shown to last': 'De la primera semana a la última',
   'Average session': 'Sesión promedio',
   'Longest run': 'Racha más larga',
   'week': 'semana',
   'weeks': 'semanas',
-  'No volume yet': 'Todavía sin volumen',
-  'Log sets and each week becomes a bar.': 'Registra series y cada semana se vuelve una barra.',
 
   // Routines
   'Back to routines': 'Volver a rutinas',
@@ -487,4 +482,8 @@ export const ES: Record<string, string> = {
   'Better than last time': 'Mejor que la última vez',
   'Same as last time': 'Igual que la última vez',
   'Worse than last time': 'Peor que la última vez',
+  'Sessions, last 4 weeks': 'Sesiones, últimas 4 semanas',
+  'Exercises going up, last 4 weeks': 'Ejercicios que suben, últimas 4 semanas',
+  'Nothing to show yet': 'Nada que mostrar todavía',
+  'Log sets and each exercise gets its line.': 'Registra series y cada ejercicio tendrá su línea.',
 };

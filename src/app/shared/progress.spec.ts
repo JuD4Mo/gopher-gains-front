@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseSet, Side } from '../models/exercise-set.model';
-import { bestPerSession, compareSet, markText } from './progress';
+import { bestPerSession, compareSet, goingUp, markText, type ProgressLine } from './progress';
 
 let next = 1;
 const set = (step: number, weight: number, reps: number, side: Side | null = null, session = 1, exerciseId = 1): ExerciseSet => ({
@@ -73,5 +73,31 @@ describe('markText', () => {
     expect(markText({ dir: 'down', kg: 0, reps: -1 })).toBe('−1 rep');
     expect(markText({ dir: 'down', kg: -2.5, reps: 2 })).toBe('−2.5 kg');
     expect(markText({ dir: 'down', kg: 2.5, reps: -2 })).toBe('−2 reps');
+  });
+});
+
+describe('goingUp', () => {
+  const now = Date.parse('2026-12-22T12:00:00Z');
+  const line = (key: string, ...pts: [string, number, number][]): ProgressLine => ({
+    key, exerciseId: 1, side: null,
+    points: pts.map(([date, weight, reps], i) => ({ sessionId: i + 1, date: `${date}T18:00:00Z`, weight, reps })),
+  });
+
+  it('compares the last point with the last one from before the 4 weeks', () => {
+    const lines = [
+      line('a', ['2026-11-01', 50, 8], ['2026-11-20', 55, 8], ['2026-12-20', 57.5, 8]), // up against 55
+      line('b', ['2026-11-20', 80, 8], ['2026-12-18', 80, 8]),                         // same: not up
+      line('c', ['2026-11-20', 60, 8], ['2026-12-18', 60, 9]),                         // more reps: up
+      line('d', ['2026-11-20', 60, 8], ['2026-12-18', 57.5, 10]),                      // lighter: not up
+    ];
+    expect(goingUp(lines, now)).toEqual({ up: 2, total: 4 });
+  });
+
+  it('leaves out lines not trained lately or with nothing older to compare', () => {
+    const lines = [
+      line('old', ['2026-10-01', 50, 8], ['2026-11-01', 60, 8]),   // nothing in the last 4 weeks
+      line('new', ['2026-12-10', 50, 8], ['2026-12-20', 60, 8]),   // nothing before them
+    ];
+    expect(goingUp(lines, now)).toEqual({ up: 0, total: 0 });
   });
 });
