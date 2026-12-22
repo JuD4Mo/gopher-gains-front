@@ -38,8 +38,8 @@ import type { ProgressPoint } from '../progress';
     .chosen .num { font-size: clamp(34px, 4vw, 56px); }
     .chosen .num small { font-size: .4em; font-weight: 600; padding: 0 .15em; }
     /* The left margin holds the weight labels, so they never sit on a point. */
-    .plot { position: relative; height: clamp(200px, 26vw, 320px); border-bottom: 2px solid var(--ink); margin: 0 14px 0 64px; }
-    .guide { position: absolute; left: -64px; right: -14px; border-top: 1px dashed var(--hair); }
+    .plot { position: relative; height: clamp(200px, 26vw, 320px); border-bottom: 2px solid var(--ink); margin: 0 14px 0 84px; }
+    .guide { position: absolute; left: -84px; right: -14px; border-top: 1px dashed var(--hair); }
     .guide .note { position: absolute; left: 0; top: -.75em; font-size: 13px; line-height: 1.5; background: var(--ground); padding-right: 6px; }
     svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     polyline { fill: none; stroke: var(--ink); stroke-width: 2.5px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
@@ -49,7 +49,7 @@ import type { ProgressPoint } from '../progress';
     :host-context([data-theme='dark']) .dot.last { background: var(--ink); border-color: var(--ink); }
     .dot.on { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
     .dot:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-    .ends { display: flex; justify-content: space-between; margin: 8px 0 0 50px; }
+    .ends { display: flex; justify-content: space-between; margin: 8px 0 0 70px; }
     .ends .note { font-size: 13px; }
   `,
 })
