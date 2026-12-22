@@ -20,6 +20,7 @@ import { ToastService } from '../../shared/services/toast.service';
 import { SetEntryComponent, type SetValues } from './set-entry.component';
 import { bySetThenSide, firstSide, nextSlot, rememberFirstSide } from '../../shared/sides';
 import { sessionText } from '../../shared/share-text';
+import { compareSet, markText, type SetMark } from '../../shared/progress';
 import { TPipe, locale, t, plural } from '../../core/i18n/i18n';
 
 interface Block { id: number; name: string; muscle: string; unilateral: boolean; sets: ExerciseSet[]; }
@@ -69,7 +70,7 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
                         <tr><td colspan="5" class="full"><app-set-entry label="Save set" [start]="editStart()" [busy]="busy()" (saved)="saveEdit($event)" (cancel)="editing.set(null)" /></td></tr>
                       } @else {
                         <tr>
-                          <td class="note">{{ set.stepNumber }}@if (set.side) { <span class="sd">{{ (set.side === 'left' ? 'L' : 'R') | t }}</span> }</td><td class="num">{{ set.weight }}<small>kg</small></td><td class="num">{{ set.repetitions }}</td><td class="num" [class.failed]="set.toFailure">@if (set.toFailure) { {{ 'Failure' | t }} } @else { <small class="sc">{{ scaleOf(set.effortScale) }}</small>{{ convert(scaleOf(set.effortScale), set.rir) }} }</td>
+                          <td class="note">{{ set.stepNumber }}@if (set.side) { <span class="sd">{{ (set.side === 'left' ? 'L' : 'R') | t }}</span> }</td><td class="num">{{ set.weight }}<small>kg</small>@if (open()) { @if (mark(set); as m) { <span class="mk" [class.up]="m.dir === 'up'" [class.down]="m.dir === 'down'" [attr.title]="markLabel(m) | t">@if (m.dir !== 'same') { <span aria-hidden="true">{{ m.dir === 'up' ? '▲' : '▼' }} </span>}<span class="sr">{{ markLabel(m) | t }}: </span>{{ markText(m) }}</span> } }</td><td class="num">{{ set.repetitions }}</td><td class="num" [class.failed]="set.toFailure">@if (set.toFailure) { {{ 'Failure' | t }} } @else { <small class="sc">{{ scaleOf(set.effortScale) }}</small>{{ convert(scaleOf(set.effortScale), set.rir) }} }</td>
                           @if (open()) { <td class="do"><button type="button" class="link" (click)="startEdit(set)" [attr.aria-label]="'Edit set {n}' | t: { n: setLabel(set) }">{{ 'Edit' | t }}</button><button type="button" class="link bad" (click)="confirmDeleteSet(b, set)" [attr.aria-label]="'Delete set {n}' | t: { n: setLabel(set) }">{{ 'Delete' | t }}</button></td> }
                         </tr>
                       }
@@ -267,6 +268,10 @@ export class SessionDetailPage implements OnInit {
 
   /** Only an open session can change its sets. */
   protected readonly open = computed(() => this.session()?.status === 'in_progress');
+  protected readonly markText = markText;
+  /** The set against the same set (number and side) of last time; null when there was none. */
+  protected mark(set: ExerciseSet): SetMark | null { return compareSet(set, this.history()[set.exerciseId] ?? []); }
+  protected markLabel(m: SetMark): string { return m.dir === 'up' ? 'Better than last time' : m.dir === 'down' ? 'Worse than last time' : 'Same as last time'; }
   protected readonly volume = computed(() => this.sets().reduce((a, s) => a + s.weight * s.repetitions, 0));
   protected readonly logged = computed(() => new Set(this.sets().map((s) => s.exerciseId)).size);
 

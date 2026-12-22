@@ -210,6 +210,10 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 .track .val { font-stretch: 78%; font-weight: 700; font-size: clamp(17px, 1.7vw, 24px); white-space: nowrap; }
 /* Muscle groups: a small label, but bold enough to find at a glance. */
 .track .sub, .muscle { font: 700 13px/1.3 var(--sans); font-stretch: 100%; letter-spacing: .07em; text-transform: uppercase; color: var(--ink); opacity: .72; white-space: nowrap; }
+/* A set against the same set last time, in a session. The arrow carries the meaning, not the colour. */
+.mk { display: block; font: 400 13px/1.2 var(--type); color: var(--soft); padding-top: 4px; white-space: nowrap; }
+.mk.up { color: #304B37; font-weight: 700; }
+[data-theme='dark'] .mk.up { color: var(--ink); }
 a.track:hover, button.track:hover { background: var(--field); color: var(--on-field); padding-left: 18px; padding-right: 18px; }
 a.track:hover .no, a.track:hover .sub, button.track:hover .no, button.track:hover .sub { color: var(--on-field-soft); }
 /* On a phone a row takes two lines: number and name, then the detail on the

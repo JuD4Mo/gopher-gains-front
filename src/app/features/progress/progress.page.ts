@@ -11,15 +11,18 @@ import type { ExerciseSet } from '../../models/exercise-set.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
 import { number } from '../../shared/format';
 import { oneRm } from '../../shared/sides';
+import { bestPerSession, type ProgressLine } from '../../shared/progress';
+import { LineChartComponent } from '../../shared/components/line-chart.component';
 import { catchError, of, forkJoin } from 'rxjs';
 import { TPipe, locale, t } from '../../core/i18n/i18n';
 
 interface WeekBar { label: string; volume: number; pct: number; }
-interface RecordRow { name: string; weight: string; date: string; oneRm: number; }
+interface RecordRow { key: string; name: string; weight: string; date: string; oneRm: number; }
+interface NamedLine extends ProgressLine { name: string; }
 
 @Component({
   selector: 'app-progress',
-  imports: [TPipe, RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent],
+  imports: [TPipe, RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent, LineChartComponent],
   template: `
     <div class="sheet">
       <app-page-head title="Progress" [strip]="true" art="bars" note="Every set you logged." />
@@ -48,12 +51,26 @@ interface RecordRow { name: string; weight: string; date: string; oneRm: number;
             <div>
               <h2 class="shout h2">{{ 'Best sets' | t }}</h2>
               <div class="tracks">
-                @for (r of records(); track r.name) {
-                  <div class="track"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="rec"><span class="val">{{ r.weight }}</span><span class="sub">1RM {{ r.oneRm }} kg · {{ r.date }}</span></span></div>
+                @for (r of records(); track r.key) {
+                  <button type="button" class="track" [attr.aria-label]="('Show {name} in the chart' | t: { name: r.name })" (click)="show(r.key)"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="rec"><span class="val">{{ r.weight }}</span><span class="sub">1RM {{ r.oneRm }} kg · {{ r.date }}</span></span></button>
                 }
               </div>
             </div>
           </section>
+          @if (current(); as line) {
+            <section class="byex" id="by-exercise">
+              <div class="byhead">
+                <h2 class="shout h2">{{ 'By exercise' | t }}</h2>
+                <label class="fld pickex"><span>{{ 'Exercise' | t }}</span>
+                  <select class="in" [value]="line.key" (change)="selected.set($any($event.target).value)">
+                    @for (l of lines(); track l.key) { <option [value]="l.key" [selected]="l.key === line.key">{{ l.name }}</option> }
+                  </select>
+                </label>
+              </div>
+              <app-line-chart [points]="line.points" />
+              <p class="note">{{ lineChange() }}</p>
+            </section>
+          }
         }
       }
     </div>
@@ -62,6 +79,11 @@ interface RecordRow { name: string; weight: string; date: string; oneRm: number;
     /* The set and its 1RM stack on the right, so the exercise name keeps its room. */
     .rec { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
     @media (max-width: 620px) { .rec { flex-basis: 100%; align-items: flex-start; } }
+    .byex { margin-top: 48px; }
+    .byhead { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+    .pickex { width: min(100%, 420px); }
+    /* A row of "Best sets" is a button: drop the browser's button look. */
+    button.track { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--hair); }
     .bars { list-style: none; margin: 0 0 12px; padding: 0; display: flex; gap: clamp(5px, 1vw, 16px); height: clamp(260px, 36vw, 480px); border-bottom: 2px solid var(--ink); margin-bottom: 44px; }
     .bars li { position: relative; flex: 1; max-width: 130px; min-width: 0; display: flex; flex-direction: column; justify-content: end; }
     .bars b { font-stretch: 70%; font-size: clamp(15px, 1.7vw, 23px); padding-bottom: 5px; }
@@ -85,6 +107,19 @@ export class ProgressPage implements OnInit {
   protected readonly records      = signal<RecordRow[]>([]);
   private readonly sessions = signal<WorkoutSession[]>([]);
   private readonly sets = signal<ExerciseSet[]>([]);
+  /** Best set per session of each exercise and side, the one trained last first. */
+  protected readonly lines = signal<NamedLine[]>([]);
+  /** The line picked; null shows the first one. */
+  protected readonly selected = signal<string | null>(null);
+  protected readonly current = computed(() => this.lines().find((l) => l.key === this.selected()) ?? this.lines()[0] ?? null);
+  /** From the first point shown to the last. */
+  protected readonly lineChange = computed(() => {
+    const pts = this.current()?.points ?? [];
+    if (pts.length < 2) return t('Log it again to see a line.');
+    const kg = Math.round((pts[pts.length - 1].weight - pts[0].weight) * 100) / 100;
+    if (kg === 0) return t('Same weight in {n} sessions', { n: pts.length });
+    return t('{change} in {n} sessions', { change: `${kg > 0 ? '+' : '−'}${Math.abs(kg)} kg`, n: pts.length });
+  });
 
   protected readonly totalVolume = computed(() => number(this.sets().reduce((a, s) => a + s.weight * s.repetitions, 0)));
 
@@ -138,6 +173,7 @@ export class ProgressPage implements OnInit {
         this.sets.set(result.sets?.data ?? []);
         this.buildWeekly();
         this.buildRecords(exercises);
+        this.buildLines(exercises);
         this.failed.set(!result.exercises || !result.sessions || !result.sets);
         this.loading.set(false);
       },
@@ -182,10 +218,11 @@ export class ProgressPage implements OnInit {
       const all = byExercise.get(ex.id);
       if (!all || all.length === 0) continue;
       // By side, each side has its own record; sets logged before that stay together.
-      const groups: [string, ExerciseSet[]][] = all.some((s) => s.side)
-        ? [[ex.name, all.filter((s) => !s.side)], [`${ex.name} · ${t('Left')}`, all.filter((s) => s.side === 'left')], [`${ex.name} · ${t('Right')}`, all.filter((s) => s.side === 'right')]]
-        : [[ex.name, all]];
-      for (const [name, list] of groups) {
+      // The key matches the chart's lines (exercise:side), so a row opens its line.
+      const groups: [string, string, ExerciseSet[]][] = all.some((s) => s.side)
+        ? [[`${ex.id}:`, ex.name, all.filter((s) => !s.side)], [`${ex.id}:left`, `${ex.name} · ${t('Left')}`, all.filter((s) => s.side === 'left')], [`${ex.id}:right`, `${ex.name} · ${t('Right')}`, all.filter((s) => s.side === 'right')]]
+        : [[`${ex.id}:`, ex.name, all]];
+      for (const [key, name, list] of groups) {
         let best: ExerciseSet | null = null;
         let best1RM = -1;
         // Same estimate as the API: Epley and Brzycki averaged, only sets of 1 to 12 reps.
@@ -196,6 +233,7 @@ export class ProgressPage implements OnInit {
         if (!best) continue;
         const date = best.createdAt ? new Date(best.createdAt) : null;
         rows.push({
+          key,
           name,
           weight: `${best.weight} kg × ${best.repetitions}`,
           oneRm: Math.round(best1RM * 10) / 10,
@@ -206,6 +244,24 @@ export class ProgressPage implements OnInit {
       }
     }
     this.records.set(rows.sort((a, b) => b.oneRm - a.oneRm).slice(0, 8));
+  }
+
+  private buildLines(exercises: Exercise[]) {
+    const startOf = new Map(this.sessions().filter((s) => s.startTime).map((s) => [s.id, s.startTime] as [number, string]));
+    const names = new Map(exercises.map((e) => [e.id, e.name]));
+    const lines: NamedLine[] = [];
+    for (const l of bestPerSession(this.sets(), startOf)) {
+      const name = names.get(l.exerciseId);
+      if (!name) continue;
+      lines.push({ ...l, name: l.side ? `${name} · ${t(l.side === 'left' ? 'Left' : 'Right')}` : name });
+    }
+    this.lines.set(lines);
+  }
+
+  /** Opens a line in the chart, from a row of "Best sets". */
+  protected show(key: string) {
+    this.selected.set(key);
+    document.getElementById('by-exercise')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   protected fmt(v: number): string { return v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 10000 ? `${Math.round(v / 1000)}k` : number(v); }
