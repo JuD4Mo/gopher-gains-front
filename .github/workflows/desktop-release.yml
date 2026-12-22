@@ -1,4 +1,5 @@
-# Builds the desktop installers and attaches them to a draft GitHub release.
+# Builds the desktop installers and attaches them to a published GitHub release.
+# The release appears with the first installer; the others join it as their builds finish.
 # Run it by pushing a tag (git tag v0.1.0 && git push origin v0.1.0) or from the Actions tab.
 # The app talks to the servers in the repository variables NG_APP_API_URL and
 # NG_APP_KEYCLOAK_URL (Settings > Secrets and variables > Actions > Variables);
@@ -64,6 +65,6 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Gopher Gains v__VERSION__'
           releaseBody: 'Download the installer for your system below. Windows may warn that the app is unsigned: More info > Run anyway.'
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
