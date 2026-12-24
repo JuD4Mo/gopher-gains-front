@@ -3,6 +3,9 @@
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "gopher-gains-front",
   "compatibility_date": "2026-12-24",
+  // Public at <name>.<account subdomain>.workers.dev. No addresses for test versions.
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist/gopher-gains-front/browser",
     // Pages such as /sessions/12 are made in the browser: answer them with index.html.
