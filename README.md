@@ -32,16 +32,16 @@ A training log that looks like a hardcore flyer. No badges, no streak emails, no
 
 **The workout is quiet.** Between sets you only need the clock, the weight and the next line.
 
-![A workout in progress, dark theme](docs/screenshots/workout-dark.webp)
+![A workout in progress, dark theme, with the exercise being filled marked "Now"](docs/screenshots/workout-dark.webp)
 
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/dashboard.webp" alt="Dashboard with a session still open"></td>
-    <td width="50%"><img src="docs/screenshots/progress.webp" alt="Progress: total volume and weight per week"></td>
+    <td width="50%"><img src="docs/screenshots/progress.webp" alt="Progress: the best bench press set of each session, as a line going up"></td>
   </tr>
   <tr>
     <td align="center"><em>Pick up where you left off</em></td>
-    <td align="center"><em>What you moved, week by week</em></td>
+    <td align="center"><em>Each exercise, session by session</em></td>
   </tr>
 </table>
 
@@ -49,7 +49,7 @@ A training log that looks like a hardcore flyer. No badges, no streak emails, no
 
 **It fits in your pocket too.**
 
-<img src="docs/screenshots/mobile.webp" alt="Dashboard, routines and workout on a phone" width="780">
+<img src="docs/screenshots/mobile.webp" alt="Dashboard, a routine and a workout on a phone" width="780">
 
 <sub>Screenshots use sample data.</sub>
 
