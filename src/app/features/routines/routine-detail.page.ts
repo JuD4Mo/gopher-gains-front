@@ -36,16 +36,26 @@ import { TPipe, t, plural } from '../../core/i18n/i18n';
             <h1 class="shout ttl1">{{ r.name }}</h1>
             <app-error [message]="error()" />
             <ol class="tracks">
-              @for (re of moves(); track re.exerciseId) {
+              @for (re of moves(); track re.exerciseId; let first = $first, last = $last) {
+                @let name = byId()[re.exerciseId]?.name ?? ('Exercise {n}' | t: { n: re.exerciseId });
                 <li class="track">
                   <span class="num step">{{ re.stepNumber }}</span>
-                  <span class="ttl name">{{ byId()[re.exerciseId]?.name ?? ('Exercise {n}' | t: { n: re.exerciseId }) }}</span>
+                  <span class="ttl name">{{ name }}</span>
                   <span class="sub">{{ capital(byId()[re.exerciseId]?.muscleGroup ?? '') }}</span>
                   <span class="dots"></span>
-                  @if (canEdit()) { <button type="button" class="link bad" (click)="confirmRemove(re)" [attr.aria-label]="'Remove {name}' | t: { name: byId()[re.exerciseId]?.name ?? '' }">{{ 'Remove' | t }}</button> }
+                  @if (canEdit()) {
+                    <span class="edit">
+                      @if (moves().length > 1) {
+                        <button type="button" class="shift" [id]="'up-' + re.exerciseId" [disabled]="first" (click)="shift(re, -1)" [attr.aria-label]="'Move {name} up' | t: { name: name }"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7" /></svg></button>
+                        <button type="button" class="shift" [id]="'down-' + re.exerciseId" [disabled]="last" (click)="shift(re, 1)" [attr.aria-label]="'Move {name} down' | t: { name: name }"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7" /></svg></button>
+                      }
+                      <button type="button" class="link bad" (click)="confirmRemove(re)" [attr.aria-label]="'Remove {name}' | t: { name: name }">{{ 'Remove' | t }}</button>
+                    </span>
+                  }
                 </li>
               } @empty { <li class="note" style="padding: 20px 0">{{ 'No exercises in this routine yet.' | t }}</li> }
             </ol>
+            <p class="sr" role="status">{{ moved() }}</p>
             @if (!canEdit()) {}
             @else if (adding()) {
               <form class="add" (ngSubmit)="add()">
@@ -81,6 +91,9 @@ import { TPipe, t, plural } from '../../core/i18n/i18n';
     .desc { font-size: 19px; }
     .ttl1 { font-size: clamp(54px, 9vw, 150px); margin-left: -.03em; padding-bottom: 26px; }
     .step { font-size: 38px; min-width: 1.5ch; }
+    .edit { display: flex; align-items: center; align-self: center; gap: 4px; order: 6; margin-left: auto; } .edit .link { margin-left: 10px; }
+    .shift { display: grid; place-items: center; width: 44px; height: 44px; } .shift:disabled { opacity: .25; }
+    .shift svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.5; }
     .add { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 20px 36px; align-items: start; padding: 26px 0 0; }
     .count { margin: 8px 0; }
     .opts { max-height: 330px; overflow-y: auto; border-top: 1px solid var(--hair); }
@@ -121,6 +134,9 @@ export class RoutineDetailPage implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly adding = signal(false);
   protected readonly saving = signal(false);
+  /** Said to screen readers after an exercise changes place. */
+  protected readonly moved = signal('');
+  private shifting = false;
   protected readonly newExercise = signal(0);
   protected readonly newStep = signal(1);
   protected readonly query = signal('');
@@ -187,6 +203,31 @@ export class RoutineDetailPage implements OnInit {
     this.routineExerciseService.addExercise({ routineId: this.id, exerciseId: this.newExercise(), stepNumber: this.newStep() }).subscribe({
       next: () => { this.saving.set(false); this.adding.set(false); this.reload(); },
       error: (err) => { this.saving.set(false); this.error.set(apiMessage(err)); },
+    });
+  }
+
+  /** One place up or down: trades step numbers with its neighbor. */
+  protected shift(re: RoutineExercise, by: -1 | 1) {
+    const rows = this.moves();
+    const at = rows.indexOf(re);
+    const other = rows[at + by];
+    if (!other || this.shifting) return;
+    this.shifting = true;
+    this.error.set(null);
+    this.routineExerciseService.updateStep(this.id, re.exerciseId, { stepNumber: other.stepNumber }).subscribe({
+      next: () => {
+        this.shifting = false;
+        const next = rows.slice();
+        next[at + by] = { ...re, stepNumber: other.stepNumber };
+        next[at] = { ...other, stepNumber: re.stepNumber };
+        this.moves.set(next);
+        this.moved.set(t('{name} is now number {n}', { name: this.byId()[re.exerciseId]?.name ?? t('This exercise'), n: other.stepNumber }));
+        // The row moved, so its button lost the focus; at either end only the other one still works.
+        const end = by < 0 ? at + by === 0 : at + by === rows.length - 1;
+        const button = `${(by < 0) !== end ? 'up' : 'down'}-${re.exerciseId}`;
+        afterNextRender(() => document.getElementById(button)?.focus(), { injector: this.injector });
+      },
+      error: (err) => { this.shifting = false; this.error.set(apiMessage(err)); this.reload(); },
     });
   }
 

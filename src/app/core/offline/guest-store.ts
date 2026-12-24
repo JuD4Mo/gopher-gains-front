@@ -195,17 +195,18 @@ export class GuestStore {
     return { status: 201, data: m };
   }
 
+  /** Like the API: if another exercise has that step, the two trade places. */
   async updateMove(routineId: number, exerciseId: number, dto: UpdateRoutineExerciseDto): Promise<ApiResponse<RoutineExercise>> {
     const db = await this.sync.local();
-    const m = await db.moves.get([routineId, exerciseId]);
-    if (!m) throw problem(404, 'This exercise is not in the routine');
-    if (dto.stepNumber !== undefined && dto.stepNumber !== m.stepNumber) {
-      const taken = await db.moves.where('routineId').equals(routineId).filter((x) => x.stepNumber === dto.stepNumber).count();
-      if (taken) throw problem(409, 'There is already an exercise with this step number');
-    }
-    const next = { ...m, stepNumber: dto.stepNumber ?? m.stepNumber };
-    await db.moves.put(next);
-    return { status: 200, data: next };
+    return db.transaction('rw', db.moves, async () => {
+      const m = await db.moves.get([routineId, exerciseId]);
+      if (!m) throw problem(404, 'This exercise is not in the routine');
+      const next = { ...m, stepNumber: dto.stepNumber ?? m.stepNumber };
+      const other = await db.moves.where('routineId').equals(routineId).filter((x) => x.exerciseId !== exerciseId && x.stepNumber === next.stepNumber).first();
+      if (other) await db.moves.put({ ...other, stepNumber: m.stepNumber });
+      await db.moves.put(next);
+      return { status: 200, data: next };
+    });
   }
 
   async removeMove(routineId: number, exerciseId: number): Promise<void> {
