@@ -18,7 +18,7 @@ import { EmptyComponent, ErrorComponent, LoadingComponent } from '../../shared/c
 import { apiMessage, capital, fullDate, number, pad, weekday, findExercises } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
 import { SetEntryComponent, type SetValues } from './set-entry.component';
-import { bySetThenSide, firstSide, nextSlot, rememberFirstSide } from '../../shared/sides';
+import { bySetThenSide, firstSide, nextSlot, rememberFirstSide, trainedOrder } from '../../shared/sides';
 import { amount, setText, volume } from '../../shared/unit';
 import { sessionText } from '../../shared/share-text';
 import { compareSet, markText, type SetMark } from '../../shared/progress';
@@ -289,7 +289,7 @@ export class SessionDetailPage implements OnInit {
     const done = new Set(this.sets().map((s) => s.exerciseId));
     // A finished session only shows what was really trained.
     const plan = this.planned().filter((p) => this.session()?.status === 'in_progress' || done.has(p.exerciseId));
-    const trained = [...this.sets()].sort((a, b) => a.id - b.id).map((s) => s.exerciseId);
+    const trained = trainedOrder(this.sets());
     const ids = [...new Set([...plan.map((p) => p.exerciseId), ...trained, ...this.extra()])];
     return ids.map((id) => {
       return {
@@ -390,7 +390,7 @@ export class SessionDetailPage implements OnInit {
         this.planned.set([...(plan?.data ?? [])].sort((a, b) => a.stepNumber - b.stepNumber));
         this.sets.set(sets.data);
         // An exercise stays on screen even if all its sets are deleted later.
-        this.extra.set([...new Set(sets.data.map((x) => x.exerciseId))]);
+        this.extra.set(trainedOrder(sets.data));
         this.loading.set(false);
         const next = this.nextBlock();
         if (s.status === 'in_progress') {
