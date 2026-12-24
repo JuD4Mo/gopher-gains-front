@@ -16,7 +16,7 @@ import { TPipe, lang, setLang } from '../../core/i18n/i18n';
         <app-plate art="flower" class="flower" />
         <h1><img src="/art/logo.svg" alt="Gopher Gains" width="1324" height="880" /></h1>
       </div>
-      <div class="venue on-field black">
+      <div class="venue on-field black" [class.two]="auth.accounts && !splash()">
         <p class="strip">{{ 'Write down every set' | t }}</p>
         @if (!splash()) {
         <p class="note">{{ (auth.accounts ? 'A training log. Then lift a little more. Without an account it stays on this device; sign in later to keep it.' : 'A training log. Then lift a little more. What you log stays on this device.') | t }}
@@ -45,6 +45,8 @@ import { TPipe, lang, setLang } from '../../core/i18n/i18n';
     .ios { display: block; margin-top: 8px; color: var(--on-field); }
     .acts { padding: 0; }
     .lang { color: inherit; min-height: 44px; }
+    /* With two buttons the words get no room between them and the title: they go under it. */
+    @media (min-width: 981px) { .two { grid-template-columns: 1fr auto; } .two .acts { grid-column: 2; grid-row: 1 / 3; } }
     @media (max-width: 980px) {
       .venue { grid-template-columns: 1fr; }
       .stage { flex-direction: column; align-items: start; justify-content: start; padding-top: calc(34px + env(safe-area-inset-top)); }
