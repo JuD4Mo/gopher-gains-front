@@ -12,6 +12,8 @@ export interface Exercise {
   originalName?: string;
   /** Its sets are logged per side. For a catalog exercise, the person's own choice if they made one. */
   unilateral?: boolean;
+  /** Its sets are logged in seconds. The person's own choice, like unilateral. */
+  timed?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -30,6 +32,7 @@ export interface CreateExerciseDto {
   executionTip: string;
   muscleGroup: MuscleGroup;
   unilateral?: boolean;
+  timed?: boolean;
 }
 
 export interface UpdateExerciseDto {
@@ -38,4 +41,5 @@ export interface UpdateExerciseDto {
   executionTip?: string;
   muscleGroup?: MuscleGroup;
   unilateral?: boolean;
+  timed?: boolean;
 }

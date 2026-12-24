@@ -2,7 +2,8 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { EffortService, convert, type EffortScale } from '../../core/services/effort.service';
 import { TPipe } from '../../core/i18n/i18n';
-import type { Side } from '../../models/exercise-set.model';
+import type { SetUnit, Side } from '../../models/exercise-set.model';
+import { MOST } from '../../shared/unit';
 
 /** side: the side logged, for an exercise logged by side; null otherwise. */
 export interface SetValues { weight: number; repetitions: number; rir: number | null; toFailure: boolean; scale: EffortScale; side?: Side | null; }
@@ -10,19 +11,20 @@ export interface SetValues { weight: number; repetitions: number; rir: number | 
 /** Between 0 and 10, in halves. */
 const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) / 2));
 
-/** Weight, reps and effort with big targets. Enter saves. */
+/** Weight, reps (or seconds) and effort with big targets. Enter saves. */
 @Component({
   selector: 'app-set-entry',
   imports: [TPipe, FormsModule],
   template: `
     <form class="entry on-field" (ngSubmit)="save()">
+      @if (heading(); as h) { <p class="what"><span class="exn">{{ h.name }}</span><span class="note">{{ h.set }}</span></p> }
       @if (picked(); as p) {
         <div class="sides" role="group" [attr.aria-label]="'Side of this set' | t">@for (x of sides; track x) { <button type="button" [attr.aria-pressed]="p === x" (click)="picked.set(x)">{{ (x === 'left' ? 'Left' : 'Right') | t }}</button> }</div>
       }
       <div class="cell"><label [for]="uid + 'w'">{{ 'Weight, kg' | t }}</label><div><button type="button" [attr.aria-label]="'Less weight' | t" (click)="bump(weight, -2.5)">−</button>
         <input [id]="uid + 'w'" class="num" type="number" inputmode="decimal" step="any" min="0" name="w" [(ngModel)]="weight" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'More weight' | t" (click)="bump(weight, 2.5)">+</button></div></div>
-      <div class="cell"><label [for]="uid + 'r'">{{ 'Reps' | t }}</label><div><button type="button" [attr.aria-label]="'Fewer reps' | t" (click)="bump(reps, -1)">−</button>
-        <input [id]="uid + 'r'" class="num" type="number" inputmode="numeric" min="0" name="r" [(ngModel)]="reps" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'More reps' | t" (click)="bump(reps, 1)">+</button></div></div>
+      <div class="cell"><label [for]="uid + 'r'">{{ (timed() ? 'Seconds' : 'Reps') | t }}</label><div><button type="button" [attr.aria-label]="(timed() ? 'Fewer seconds' : 'Fewer reps') | t" (click)="bump(reps, timed() ? -5 : -1)">−</button>
+        <input [id]="uid + 'r'" class="num" type="number" inputmode="numeric" min="0" name="r" [(ngModel)]="reps" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="(timed() ? 'More seconds' : 'More reps') | t" (click)="bump(reps, timed() ? 5 : 1)">+</button></div></div>
       <div class="cell eff">
         <div class="ehd"><label [for]="failure() ? uid + 'f' : uid + 'i'">{{ 'Effort' | t }}</label>
           <span class="scale" role="group" [attr.aria-label]="'Effort scale for this set' | t">@for (x of effort.scales; track x) { <button type="button" [attr.aria-pressed]="scale() === x" (click)="pick(x)">{{ x }}</button> }</span></div>
@@ -31,13 +33,17 @@ const clamp = (n: number): number => Math.min(10, Math.max(0, Math.round(n * 2) 
           <div class="step"><button type="button" [attr.aria-label]="'Lower {scale}' | t: { scale: scale() }" (click)="bumpEffort(-1)">−</button>
             <input [id]="uid + 'i'" class="num" type="number" inputmode="decimal" step="any" min="0" max="10" [attr.aria-label]="'{scale}, 0 to 10' | t: { scale: scale() }" [placeholder]="convert(scale(), 3)" name="i" [ngModel]="shown()" (ngModelChange)="type($event)" (focus)="$any($event.target).select()" /><button type="button" [attr.aria-label]="'Higher {scale}' | t: { scale: scale() }" (click)="bumpEffort(1)">+</button></div>
         }
-        <label class="check"><input [id]="uid + 'f'" type="checkbox" name="f" [(ngModel)]="failure" />{{ 'Failure: I tried one more rep and missed it' | t }}</label>
+        <label class="check"><input [id]="uid + 'f'" type="checkbox" name="f" [(ngModel)]="failure" />{{ (timed() ? 'Failure: I could not hold it any longer' : 'Failure: I tried one more rep and missed it') | t }}</label>
       </div>
       @if (bad()) { <p class="bad" role="alert">{{ '{scale} goes from 0 to 10.' | t: { scale: scale() } }}</p> }
+      @if (badAmount()) { <p class="bad" role="alert">{{ (timed() ? 'Write the seconds: from 1 to {most}.' : 'Write the reps: from 1 to {most}.') | t: { most: most() } }}</p> }
       <div class="end"><button class="btn big wide" [disabled]="busy()">{{ (busy() ? 'Saving' : label()) | t }}</button><button type="button" class="link" (click)="cancel.emit()">{{ 'Cancel' | t }}</button></div>
     </form>
   `,
   styles: `
+    /* The exercise's own title may be off screen, above its sets: say it here too. */
+    .what { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 14px; margin: 0; }
+    .what .exn { font-weight: 800; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
     .sides { grid-column: 1 / -1; display: flex; gap: 22px; }
     .sides button { font: 700 18px/1.4 var(--sans); padding: 2px 2px 4px; min-height: 44px; color: var(--on-field-soft); border-bottom: 3px solid transparent; }
     .sides button[aria-pressed='true'] { color: var(--on-field); border-color: var(--on-field); }
@@ -80,6 +86,12 @@ export class SetEntryComponent {
   protected readonly uid = `set${SetEntryComponent.count++}`;
   readonly start = input<SetValues>({ weight: 0, repetitions: 0, rir: null, toFailure: false, scale: 'RIR' });
   readonly label = input('Log set');
+  /** What is being filled: the exercise and the set. */
+  readonly heading = input<{ name: string; set: string } | null>(null);
+  /** What the amount counts. */
+  readonly unit = input<SetUnit>('reps');
+  protected readonly timed = computed(() => this.unit() === 'seconds');
+  protected readonly most = computed(() => MOST[this.unit()]);
   /** The side to log, for an exercise logged by side: shows a Left | Right choice. */
   readonly side = input<Side | null>(null);
   protected readonly sides: Side[] = ['left', 'right'];
@@ -96,6 +108,7 @@ export class SetEntryComponent {
   /** Always RIR, whatever the scale on screen. */
   protected readonly rir = signal<number | null>(null);
   protected readonly bad = signal(false);
+  protected readonly badAmount = signal(false);
   protected readonly failure = signal(false);
   protected readonly shown = computed(() => { const r = this.rir(); return r === null ? null : convert(this.scale(), r); });
 
@@ -103,7 +116,7 @@ export class SetEntryComponent {
     effect(() => { const s = this.side(); untracked(() => this.picked.set(s)); });
     effect(() => {
       const s = this.start();
-      untracked(() => { this.weight.set(s.weight); this.reps.set(s.repetitions); this.rir.set(s.rir); this.failure.set(s.toFailure); this.scale.set(s.scale); if (this.side() !== null) this.picked.set(s.side ?? this.side()); });
+      untracked(() => { this.weight.set(s.weight); this.reps.set(s.repetitions); this.badAmount.set(false); this.rir.set(s.rir); this.failure.set(s.toFailure); this.scale.set(s.scale); if (this.side() !== null) this.picked.set(s.side ?? this.side()); });
     });
   }
 
@@ -124,7 +137,10 @@ export class SetEntryComponent {
   protected save() {
     const r = this.rir();
     this.bad.set(!this.failure() && r !== null && (r < 0 || r > 10));
-    if (this.bad()) return;
-    this.saved.emit({ weight: Number(this.weight() ?? 0), repetitions: Number(this.reps() ?? 0), rir: r === null ? null : clamp(r), toFailure: this.failure(), scale: this.scale(), side: this.picked() });
+    // The API takes whole amounts from 1; one it refuses would hold back the whole sync.
+    const reps = Math.round(Number(this.reps() ?? 0));
+    this.badAmount.set(reps < 1 || reps > this.most());
+    if (this.bad() || this.badAmount()) return;
+    this.saved.emit({ weight: Number(this.weight() ?? 0), repetitions: reps, rir: r === null ? null : clamp(r), toFailure: this.failure(), scale: this.scale(), side: this.picked() });
   }
 }

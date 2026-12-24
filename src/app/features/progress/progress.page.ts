@@ -10,7 +10,8 @@ import type { WorkoutSession } from '../../models/session.model';
 import type { ExerciseSet } from '../../models/exercise-set.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
 import { oneRm } from '../../shared/sides';
-import { bestPerSession, goingUp, type ProgressLine } from '../../shared/progress';
+import { setText } from '../../shared/unit';
+import { bestPerSession, drawsSeconds, goingUp, type ProgressLine } from '../../shared/progress';
 import { LineChartComponent } from '../../shared/components/line-chart.component';
 import { catchError, of, forkJoin } from 'rxjs';
 import { TPipe, locale, t } from '../../core/i18n/i18n';
@@ -46,18 +47,18 @@ interface NamedLine extends ProgressLine { name: string; }
                   </select>
                 </label>
               </div>
-              <app-line-chart [points]="line.points" />
+              <app-line-chart [points]="line.points" [unit]="line.unit" />
               <p class="note">{{ lineChange() }}</p>
             </section>
           }
-          <section class="best">
+          @if (records().length) { <section class="best">
             <h2 class="shout h2">{{ 'Best sets' | t }}</h2>
             <div class="tracks">
               @for (r of records(); track r.key) {
                 <button type="button" class="track" [attr.aria-label]="('Show {name} in the chart' | t: { name: r.name })" (click)="show(r.key)"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="rec"><span class="val">{{ r.weight }}</span><span class="sub">1RM {{ r.oneRm }} kg · {{ r.date }}</span></span></button>
               }
             </div>
-          </section>
+          </section> }
         }
       }
     </div>
@@ -97,6 +98,11 @@ export class ProgressPage implements OnInit {
   protected readonly lineChange = computed(() => {
     const pts = this.current()?.points ?? [];
     if (pts.length < 2) return t('Log it again to see a line.');
+    const line = this.current();
+    if (line && drawsSeconds(pts, line.unit)) {
+      const secs = pts[pts.length - 1].reps - pts[0].reps;
+      return secs === 0 ? t('Same time in {n} sessions', { n: pts.length }) : t('{change} in {n} sessions', { change: `${secs > 0 ? '+' : '−'}${Math.abs(secs)} s`, n: pts.length });
+    }
     const kg = Math.round((pts[pts.length - 1].weight - pts[0].weight) * 100) / 100;
     if (kg === 0) return t('Same weight in {n} sessions', { n: pts.length });
     return t('{change} in {n} sessions', { change: `${kg > 0 ? '+' : '−'}${Math.abs(kg)} kg`, n: pts.length });
@@ -168,6 +174,7 @@ export class ProgressPage implements OnInit {
   private buildRecords(exercises: Exercise[]) {
     const byExercise = new Map<number, ExerciseSet[]>();
     for (const set of this.sets()) {
+      if (set.unit === 'seconds') continue; // no 1RM comes from a hold
       const list = byExercise.get(set.exerciseId) ?? [];
       list.push(set);
       byExercise.set(set.exerciseId, list);
@@ -195,7 +202,7 @@ export class ProgressPage implements OnInit {
         rows.push({
           key,
           name,
-          weight: `${best.weight} kg × ${best.repetitions}`,
+          weight: setText(best.weight, best.repetitions),
           oneRm: Math.round(best1RM * 10) / 10,
           date: date && !isNaN(date.getTime())
             ? date.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
@@ -214,7 +221,7 @@ export class ProgressPage implements OnInit {
     for (const l of bestPerSession(this.sets(), startOf)) {
       const name = names.get(l.exerciseId);
       if (!name) continue;
-      lines.push({ ...l, name: l.side ? `${name} · ${t(l.side === 'left' ? 'Left' : 'Right')}` : name });
+      lines.push({ ...l, name: [name, ...(l.side ? [t(l.side === 'left' ? 'Left' : 'Right')] : []), ...(l.unit === 'seconds' ? [t('By time')] : [])].join(' · ') });
     }
     this.lines.set(lines);
   }

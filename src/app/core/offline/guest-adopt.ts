@@ -48,9 +48,9 @@ export class GuestAdopt {
     const guest = new LocalDb('guest');
     try {
       const [sessions, sets, routines, own] = await Promise.all([guest.sessions.toArray(), guest.sets.toArray(), guest.routines.toArray(), guest.exercises.toArray()]);
-      // Their own choices for catalog exercises: by side or not.
-      const prefs = ((await guest.meta.get('unilateral'))?.value as Record<number, boolean> | undefined) ?? {};
-      if (!sessions.length && !routines.length && !own.length && !Object.keys(prefs).length) { guest.close(); await Dexie.delete(name); return; }
+      // Their own choices for catalog exercises: by side or not, by time or not.
+      const choices = await Promise.all((['unilateral', 'timed'] as const).map(async (kind) => ({ kind, prefs: ((await guest.meta.get(kind))?.value as Record<number, boolean> | undefined) ?? {} })));
+      if (!sessions.length && !routines.length && !own.length && choices.every((c) => !Object.keys(c.prefs).length)) { guest.close(); await Dexie.delete(name); return; }
 
       const exerciseId = await this.exerciseMap();
       const made = new Map<number, Made>(((await guest.meta.get('made'))?.value as [number, Made][] | undefined) ?? []);
@@ -60,7 +60,7 @@ export class GuestAdopt {
       // stopping, or with the same name) is found by name instead.
       for (const e of own) {
         const { data } = await firstValueFrom(this.http.post<ApiResponse<Exercise>>(`${this.api}/exercise/create`, {
-          name: e.name, description: e.description, executionTip: e.executionTip, muscleGroup: e.muscleGroup, unilateral: !!e.unilateral,
+          name: e.name, description: e.description, executionTip: e.executionTip, muscleGroup: e.muscleGroup, unilateral: !!e.unilateral, timed: !!e.timed,
         })).catch(async (err) => {
           if (!(err instanceof HttpErrorResponse && err.status === 409)) throw err;
           const found = await firstValueFrom(this.http.get<ApiResponse<Exercise[]>>(`${this.api}/exercise/getAll`, { params: { name: e.name, limit: 50 }, headers: ENGLISH }));
@@ -72,9 +72,11 @@ export class GuestAdopt {
       }
 
       // A choice that does not get through is not worth failing the move for.
-      for (const [catalogId, unilateral] of Object.entries(prefs)) {
-        const id = exerciseId.get(Number(catalogId));
-        if (id) await firstValueFrom(this.http.put(`${this.api}/exercise/unilateral/${id}`, { unilateral })).catch(() => undefined);
+      for (const { kind, prefs } of choices) {
+        for (const [catalogId, value] of Object.entries(prefs)) {
+          const id = exerciseId.get(Number(catalogId));
+          if (id) await firstValueFrom(this.http.put(`${this.api}/exercise/${kind}/${id}`, { [kind]: value })).catch(() => undefined);
+        }
       }
 
       for (const r of routines) {

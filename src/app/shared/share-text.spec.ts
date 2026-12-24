@@ -21,6 +21,11 @@ describe('sessionText', () => {
     expect(text).not.toContain('Row');
   });
 
+  it('writes holds in seconds', () => {
+    const text = sessionText('Today', [{ name: 'Plank', sets: [set(1, 0, 45, { unit: 'seconds' }), set(2, 10, 30, { unit: 'seconds' })] }]);
+    expect(text).toBe('Today\n\nPlank:\nSet 1: 45 s RIR 2\nSet 2: 10 kg x 30 s RIR 2');
+  });
+
   it('keeps RPE, failure, sides and the note', () => {
     const text = sessionText('Today', [
       { name: 'One arm row', note: 'Shoulder felt tight', sets: [set(1, 12, 10, side('right')), set(1, 12.5, 8, { ...side('left'), effortScale: 'rpe', rir: 1.5 })] },

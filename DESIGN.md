@@ -4,7 +4,7 @@ Art direction: the hardcore flyers and covers in the `referencias` folder. Loud 
 
 ## Exploration
 - **Functions:** landing, Keycloak login and sign up with two roles, two dashboards, CRUD of exercises, routines and users (the API has no delete for them), routine steps, assignments, workout sessions with live set logging, progress.
-- **Limits:** the Go API is fixed. Sign in happens on Keycloak, whose pages use the theme in `docker/keycloak/theme`. The API rejects weight or reps of 0. Session energy has no field, so it is never saved. There are no photos.
+- **Limits:** the Go API is fixed. Sign in happens on Keycloak, whose pages use the theme in `docker/keycloak/theme`. The API rejects reps (or seconds) of 0. Session energy has no field, so it is never saved. There are no photos.
 - **Opportunities:** exercises read like a tracklist, each routine has a record sleeve on its own page, sessions like tour dates, and forms like a sentence.
 
 ## Colour

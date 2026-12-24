@@ -1,13 +1,19 @@
 /** The side of a set of an exercise logged by side. */
 export type Side = 'left' | 'right';
 
+/** What a set's repetitions count. */
+export type SetUnit = 'reps' | 'seconds';
+
 export interface ExerciseSet {
   id: number;
   wsessionId: number;
   exerciseId: number;
   stepNumber: number;
   weight: number;
+  /** Counted in unit. */
   repetitions: number;
+  /** Missing means reps: a set kept on the device from before there were seconds. */
+  unit?: SetUnit;
   rir: number;
   /** The last repetition was tried and missed. Not the same as RIR 0. */
   toFailure: boolean;
@@ -25,6 +31,8 @@ export interface CreateExerciseSetDto {
   exerciseId: number;
   weight: number;
   repetitions: number;
+  /** Fixed once logged, like the side. */
+  unit?: SetUnit;
   rir?: number;
   toFailure?: boolean;
   effortScale?: 'rir' | 'rpe';

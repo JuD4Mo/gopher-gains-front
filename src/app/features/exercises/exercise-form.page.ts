@@ -36,6 +36,8 @@ const LIKE = 8;
             <section class="side">
               <p>{{ (unilateral() ? 'You log this exercise by side: left and right.' : 'You log this exercise with both sides together.') | t }}</p>
               <button type="button" class="link" [disabled]="savingSide()" (click)="toggleSide()">{{ (unilateral() ? 'Log both sides together' : 'Log by side') | t }}</button>
+              <p>{{ (timed() ? 'You log this exercise by time, in seconds.' : 'You log this exercise by reps.') | t }}</p>
+              <button type="button" class="link" [disabled]="savingSide()" (click)="toggleTimed()">{{ (timed() ? 'Log by reps' : 'Log by time') | t }}</button>
               @if (catalog()) { <p class="note">{{ 'Only for you: it does not change the exercise for anyone else.' | t }}</p> }
             </section>
             <section class="rm" [attr.aria-label]="'Estimated one-rep max' | t">
@@ -52,7 +54,7 @@ const LIKE = 8;
                 <p class="note">{{ 'Your estimated 1RM' | t }}</p>
                 <p class="num big">{{ r.oneRm }}<small>kg</small></p>
                 <p class="note">{{ 'From {weight} kg × {reps} on {day}. Uses your best set of 1 to 12 reps in the 4 weeks before you last did this exercise.' | t: { weight: r.weight, reps: r.repetitions, day: day(r.date) } }}</p>
-              } @else if (rmChecked()) {
+              } @else if (rmChecked() && !timed()) {
                 <p class="note">{{ 'Your estimated 1RM shows up here after you log a set of 1 to 12 reps.' | t }}</p>
               }
             </section>
@@ -102,6 +104,7 @@ const LIKE = 8;
                 </div>
               </fieldset>
               <label class="check"><input type="checkbox" name="unilateral" [checked]="unilateral()" (change)="unilateral.set($any($event.target).checked)" />{{ 'Unilateral: log each side (left and right)' | t }}</label>
+              <label class="check"><input type="checkbox" name="timed" [checked]="timed()" (change)="timed.set($any($event.target).checked)" />{{ 'By time: log seconds instead of reps' | t }}</label>
               <label class="fld"><span>{{ 'Description' | t }} <small class="note">{{ 'optional' | t }}</small></span><textarea class="in" rows="3" [(ngModel)]="description" name="description" maxlength="2000"></textarea></label>
               <label class="fld"><span>{{ 'How to do it well' | t }} <small class="note">{{ 'optional' | t }}</small></span><textarea class="in" rows="3" [(ngModel)]="tip" name="tip" maxlength="4000"></textarea></label>
               <div class="acts">
@@ -181,6 +184,7 @@ export class ExerciseFormPage implements OnInit {
   /** The 1RM of each side, for an exercise logged by side; null when there is none. */
   protected readonly rmSides = signal<{ side: Side; rm: OneRepMax }[] | null>(null);
   protected readonly unilateral = signal(false);
+  protected readonly timed = signal(false);
   protected readonly savingSide = signal(false);
   protected readonly rmChecked = signal(false);
   protected day(iso: string): string { return new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' }); }
@@ -254,6 +258,14 @@ export class ExerciseFormPage implements OnInit {
     });
   }
 
+  protected toggleTimed() {
+    this.savingSide.set(true); this.error.set(null);
+    this.exerciseService.setTimed(this.editId, !this.timed()).subscribe({
+      next: ({ data }) => { this.savingSide.set(false); this.exercise.set({ ...this.exercise()!, timed: data.timed }); this.timed.set(!!data.timed); },
+      error: (err) => { this.savingSide.set(false); this.error.set(apiMessage(err)); },
+    });
+  }
+
   private load() {
     this.loading.set(true);
     // Admins edit the catalog as it is stored, in English.
@@ -266,7 +278,7 @@ export class ExerciseFormPage implements OnInit {
   private fill(e: Exercise) {
     this.exercise.set(e);
     this.name.set(e.name); this.description.set(e.description);
-    this.tip.set(e.executionTip); this.muscle.set(e.muscleGroup); this.unilateral.set(!!e.unilateral);
+    this.tip.set(e.executionTip); this.muscle.set(e.muscleGroup); this.unilateral.set(!!e.unilateral); this.timed.set(!!e.timed);
   }
 
   protected onName(text: string) {
@@ -310,7 +322,7 @@ export class ExerciseFormPage implements OnInit {
     const muscleGroup = this.muscle();
     const name = this.name().trim();
     if (!name || !muscleGroup) { this.error.set('Write a name and choose a muscle group.'); return; }
-    const dto: CreateExerciseDto = { name, description: this.description().trim(), executionTip: this.tip().trim(), muscleGroup, unilateral: this.unilateral() };
+    const dto: CreateExerciseDto = { name, description: this.description().trim(), executionTip: this.tip().trim(), muscleGroup, unilateral: this.unilateral(), timed: this.timed() };
     this.submitting.set(true); this.error.set(null);
     (this.isEdit() ? this.exerciseService.update(this.editId, dto) : this.exerciseService.create(dto)).subscribe({
       next: ({ data }) => {

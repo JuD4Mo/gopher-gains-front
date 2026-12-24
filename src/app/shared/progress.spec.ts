@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseSet, Side } from '../models/exercise-set.model';
-import { bestPerSession, compareSet, goingUp, markText, type ProgressLine } from './progress';
+import { bestPerSession, compareSet, drawsSeconds, goingUp, markText, type ProgressLine } from './progress';
 
 let next = 1;
 const set = (step: number, weight: number, reps: number, side: Side | null = null, session = 1, exerciseId = 1): ExerciseSet => ({
@@ -79,7 +79,7 @@ describe('markText', () => {
 describe('goingUp', () => {
   const now = Date.parse('2026-12-22T12:00:00Z');
   const line = (key: string, ...pts: [string, number, number][]): ProgressLine => ({
-    key, exerciseId: 1, side: null,
+    key, exerciseId: 1, side: null, unit: 'reps',
     points: pts.map(([date, weight, reps], i) => ({ sessionId: i + 1, date: `${date}T18:00:00Z`, weight, reps })),
   });
 
@@ -99,5 +99,25 @@ describe('goingUp', () => {
       line('new', ['2026-12-10', 50, 8], ['2026-12-20', 60, 8]),   // nothing before them
     ];
     expect(goingUp(lines, now)).toEqual({ up: 0, total: 0 });
+  });
+});
+
+describe('sets in seconds', () => {
+  const hold = (step: number, weight: number, secs: number, session = 1): ExerciseSet => ({ ...set(step, weight, secs, null, session), unit: 'seconds' });
+
+  it('have a line of their own', () => {
+    const lines = bestPerSession([set(1, 0, 8), hold(2, 0, 45), hold(3, 0, 50)], new Map());
+    expect(lines.map((l) => [l.key, l.unit, l.points[0].reps])).toEqual(expect.arrayContaining([['1:', 'reps', 8], ['1::s', 'seconds', 50]]));
+  });
+  it('compare with seconds, never with reps', () => {
+    expect(markText(compareSet(hold(1, 0, 50, 2), [hold(1, 0, 45)])!)).toBe('+5 s');
+    expect(markText(compareSet(hold(1, 0, 40, 2), [hold(1, 0, 45)])!)).toBe('−5 s');
+    expect(compareSet(hold(1, 0, 50, 2), [set(1, 0, 8)])).toBeNull();
+  });
+  it('draw seconds unless the weight changes', () => {
+    const at = (weight: number) => ({ sessionId: 1, date: '', weight, reps: 45 });
+    expect(drawsSeconds([at(0), at(0)], 'seconds')).toBe(true);
+    expect(drawsSeconds([at(0), at(5)], 'seconds')).toBe(false);
+    expect(drawsSeconds([at(0), at(0)], 'reps')).toBe(false);
   });
 });

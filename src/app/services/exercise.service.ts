@@ -46,9 +46,15 @@ export class ExerciseService {
    * exercise it changes the exercise.
    */
   setUnilateral(id: number, value: boolean | null) {
-    if (this.guest()) return from(this.store.setUnilateral(id, value));
+    if (this.guest()) return from(this.store.setPreference(id, 'unilateral', value));
     const url = `${this.baseUrl}/unilateral/${id}`;
     return value === null ? this.http.delete<ApiResponse<Exercise>>(url) : this.http.put<ApiResponse<Exercise>>(url, { unilateral: value });
+  }
+
+  /** Whether the person logs the exercise in seconds. Theirs alone on a catalog exercise, like setUnilateral. */
+  setTimed(id: number, value: boolean) {
+    if (this.guest()) return from(this.store.setPreference(id, 'timed', value));
+    return this.http.put<ApiResponse<Exercise>>(`${this.baseUrl}/timed/${id}`, { timed: value });
   }
 
   /** An admin adds to the catalog; anyone else makes an exercise only they see. */

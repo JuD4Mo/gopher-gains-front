@@ -1,6 +1,8 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
 import { locale } from '../../core/i18n/i18n';
-import type { ProgressPoint } from '../progress';
+import type { SetUnit } from '../../models/exercise-set.model';
+import { drawsSeconds, type ProgressPoint } from '../progress';
+import { amount, setText } from '../unit';
 
 /**
  * The best set of each session as points joined by a line. The line is SVG
@@ -11,11 +13,11 @@ import type { ProgressPoint } from '../progress';
   selector: 'app-line-chart',
   template: `
     @if (shown(); as p) {
-      <p class="chosen"><b class="num">{{ p.weight }}<small>kg</small> × {{ p.reps }}</b><span class="note">{{ day(p.date) }}</span></p>
+      <p class="chosen"><b class="num">@if (unit() === 'reps' || p.weight) { {{ p.weight }}<small>kg</small> ×&ngsp;}{{ amount(p.reps, unit()) }}</b><span class="note">{{ day(p.date) }}</span></p>
     }
     <div class="plot">
       @for (g of guides(); track g.y) {
-        <span class="guide" [style.top.%]="g.y"><span class="note">{{ g.label }} kg</span></span>
+        <span class="guide" [style.top.%]="g.y"><span class="note">{{ g.label }}</span></span>
       }
       @if (dots().length > 1) {
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -55,13 +57,18 @@ import type { ProgressPoint } from '../progress';
 })
 export class LineChartComponent {
   readonly points = input.required<ProgressPoint[]>();
+  readonly unit = input<SetUnit>('reps');
+  protected readonly amount = amount;
+  /** What the height of a point stands for: its weight, or its seconds. */
+  private readonly seconds = computed(() => drawsSeconds(this.points(), this.unit()));
+  private value(p: ProgressPoint): number { return this.seconds() ? p.reps : p.weight; }
   /** The point whose numbers show above the chart; the last one until another is picked. */
   protected readonly selected = linkedSignal(() => this.points().length - 1);
   protected readonly shown = computed(() => this.points()[this.selected()] ?? null);
 
-  /** Weight range, with room above and below; a flat line sits in the middle. */
+  /** Range of the values, with room above and below; a flat line sits in the middle. */
   private readonly range = computed(() => {
-    const ws = this.points().map((p) => p.weight);
+    const ws = this.points().map((p) => this.value(p));
     const lo = Math.min(...ws), hi = Math.max(...ws);
     const pad = hi === lo ? 5 : (hi - lo) * 0.15;
     return { lo: lo - pad, hi: hi + pad, min: lo, max: hi };
@@ -71,17 +78,17 @@ export class LineChartComponent {
     const pts = this.points();
     const { lo, hi } = this.range();
     const n = pts.length;
-    return pts.map((p, i) => ({ p, x: n === 1 ? 50 : (i / (n - 1)) * 100, y: 100 - ((p.weight - lo) / (hi - lo)) * 100 }));
+    return pts.map((p, i) => ({ p, x: n === 1 ? 50 : (i / (n - 1)) * 100, y: 100 - ((this.value(p) - lo) / (hi - lo)) * 100 }));
   });
 
   protected readonly line = computed(() => this.dots().map((d) => `${d.x},${d.y}`).join(' '));
 
-  /** Lines at the lightest and heaviest best set. */
+  /** Lines at the lowest and highest best set. */
   protected readonly guides = computed(() => {
     if (!this.points().length) return [];
     const { lo, hi, min, max } = this.range();
     const y = (w: number) => 100 - ((w - lo) / (hi - lo)) * 100;
-    return (min === max ? [max] : [max, min]).map((w) => ({ y: y(w), label: String(w) }));
+    return (min === max ? [max] : [max, min]).map((w) => ({ y: y(w), label: this.seconds() ? `${w} s` : `${w} kg` }));
   });
 
   protected day(iso: string): string {
@@ -89,5 +96,5 @@ export class LineChartComponent {
     return isNaN(d.getTime()) ? '—' : d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   }
 
-  protected label(p: ProgressPoint): string { return `${p.weight} kg × ${p.reps}, ${this.day(p.date)}`; }
+  protected label(p: ProgressPoint): string { return `${setText(p.weight, p.reps, this.unit())}, ${this.day(p.date)}`; }
 }

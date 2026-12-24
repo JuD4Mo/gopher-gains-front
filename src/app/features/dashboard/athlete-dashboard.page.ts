@@ -11,6 +11,7 @@ import type { Routine } from '../../models/routine.model';
 import type { WorkoutSession } from '../../models/session.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
 import { dayNum, minutesOf, monthYear, number } from '../../shared/format';
+import { volume } from '../../shared/unit';
 import { TPipe, locale, plural } from '../../core/i18n/i18n';
 
 @Component({
@@ -110,7 +111,7 @@ export class AthleteDashboardPage implements OnInit {
   protected readonly open = computed(() => this.sessions().find((s) => s.status === 'in_progress'));
   protected readonly first = computed(() => this.routines()[0]);
   protected readonly finished = computed(() => this.sessions().filter((s) => s.status === 'finished').length);
-  protected readonly volume = computed(() => this.sets().reduce((a, s) => a + s.weight * s.repetitions, 0));
+  protected readonly volume = computed(() => volume(this.sets()));
   protected readonly trained = computed(() => new Set(this.sets().map((s) => s.exerciseId)).size);
 
   /** Consecutive weeks, counting back from this week (or the last one), with at least one session. */

@@ -9,7 +9,7 @@ import { ExerciseSetService } from '../../services/exercise-set.service';
 import { ExerciseService } from '../../services/exercise.service';
 import { RoutineExerciseService } from '../../services/routine-exercise.service';
 import { SessionService } from '../../services/session.service';
-import type { ExerciseSet, Side } from '../../models/exercise-set.model';
+import type { ExerciseSet, SetUnit, Side } from '../../models/exercise-set.model';
 import type { Exercise } from '../../models/exercise.model';
 import type { RoutineExercise } from '../../models/routine-exercise.model';
 import type { WorkoutSession } from '../../models/session.model';
@@ -19,11 +19,12 @@ import { apiMessage, capital, fullDate, number, pad, weekday, findExercises } fr
 import { ToastService } from '../../shared/services/toast.service';
 import { SetEntryComponent, type SetValues } from './set-entry.component';
 import { bySetThenSide, firstSide, nextSlot, rememberFirstSide } from '../../shared/sides';
+import { amount, setText, volume } from '../../shared/unit';
 import { sessionText } from '../../shared/share-text';
 import { compareSet, markText, type SetMark } from '../../shared/progress';
 import { TPipe, locale, t, plural } from '../../core/i18n/i18n';
 
-interface Block { id: number; name: string; muscle: string; unilateral: boolean; sets: ExerciseSet[]; }
+interface Block { id: number; name: string; muscle: string; unilateral: boolean; timed: boolean; sets: ExerciseSet[]; }
 
 @Component({
   selector: 'app-session-detail',
@@ -51,26 +52,27 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
         @if (!open()) { <p class="note locked">{{ 'This session is finished, so its sets are a record and cannot change. You can still edit the notes.' | t }}</p> }
 
         @for (b of blocks(); track b.id; let i = $index) {
-          <section class="ex" [id]="'ex' + b.id">
+          <section class="ex" [class.active]="activeId() === b.id" [id]="'ex' + b.id">
             <div class="exh">
               <button type="button" class="tog" [attr.aria-expanded]="!closed().has(b.id)" (click)="toggle(b.id)">
-                <span class="note">{{ pad(i + 1) }}</span><span class="name">{{ b.name }}</span><span class="muscle">{{ capital(b.muscle) }}</span>
+                <span class="note">{{ pad(i + 1) }}</span><span class="name">{{ b.name }}</span><span class="muscle">{{ capital(b.muscle) }}</span>@if (activeId() === b.id) { <span class="now">{{ 'Now' | t }}</span> }
               </button>
               @if (open()) { <button type="button" class="link" [disabled]="busy()" (click)="toggleSide(b)" [attr.aria-label]="(b.unilateral ? 'Log {name} with both sides together' : 'Log {name} by side') | t: { name: b.name }">{{ (b.unilateral ? 'Both sides together' : 'Log by side') | t }}</button> }
+              @if (open()) { <button type="button" class="link" [disabled]="busy()" (click)="toggleTimed(b)" [attr.aria-label]="(b.timed ? 'Log {name} by reps' : 'Log {name} by time') | t: { name: b.name }">{{ (b.timed ? 'Log by reps' : 'Log by time') | t }}</button> }
               @if (b.sets.length && open()) { <button type="button" class="link bad" (click)="confirmDeleteExercise(b)" [attr.aria-label]="'Delete all sets of {name}' | t: { name: b.name }">{{ 'Delete all' | t }}</button> }
             </div>
             @if (open() && !closed().has(b.id)) { @if (lastTime()[b.id]; as lt) { <p class="note last">{{ 'Last time, {date}: {sets}' | t: { date: lt.date, sets: lt.text } }}@if (lt.note) { <span class="lastnote">{{ 'Your note: {note}' | t: { note: lt.note } }}</span> }</p> } }
             @if (!closed().has(b.id)) {
               @if (b.sets.length) {
                 <table>
-                  <thead class="note"><tr><th scope="col">{{ 'Set' | t }}</th><th scope="col">{{ 'Weight' | t }}</th><th scope="col">{{ 'Reps' | t }}</th><th scope="col">{{ 'Effort' | t }}</th>@if (open()) { <th><span class="sr">{{ 'Actions' | t }}</span></th> }</tr></thead>
+                  <thead class="note"><tr><th scope="col">{{ 'Set' | t }}</th><th scope="col">{{ 'Weight' | t }}</th><th scope="col">{{ (allTimed(b) ? 'Time' : 'Reps') | t }}</th><th scope="col">{{ 'Effort' | t }}</th>@if (open()) { <th><span class="sr">{{ 'Actions' | t }}</span></th> }</tr></thead>
                   <tbody>
                     @for (set of b.sets; track set.id) {
                       @if (editing()?.id === set.id) {
-                        <tr><td colspan="5" class="full"><app-set-entry label="Save set" [start]="editStart()" [busy]="busy()" (saved)="saveEdit($event)" (cancel)="editing.set(null)" /></td></tr>
+                        <tr><td colspan="5" class="full"><app-set-entry label="Save set" [heading]="{ name: b.name, set: ('Set {n}' | t: { n: setLabel(set) }) }" [unit]="set.unit ?? 'reps'" [start]="editStart()" [busy]="busy()" (saved)="saveEdit($event)" (cancel)="editing.set(null)" /></td></tr>
                       } @else {
                         <tr>
-                          <td class="note">{{ set.stepNumber }}@if (set.side) { <span class="sd">{{ (set.side === 'left' ? 'L' : 'R') | t }}</span> }</td><td class="num">{{ set.weight }}<small>kg</small>@if (open()) { @if (mark(set); as m) { <span class="mk" [class.up]="m.dir === 'up'" [class.down]="m.dir === 'down'" [attr.title]="markLabel(m) | t">@if (m.dir !== 'same') { <span aria-hidden="true">{{ m.dir === 'up' ? '▲' : '▼' }} </span>}<span class="sr">{{ markLabel(m) | t }}: </span>{{ markText(m) }}</span> } }</td><td class="num">{{ set.repetitions }}</td><td class="num" [class.failed]="set.toFailure">@if (set.toFailure) { {{ 'Failure' | t }} } @else { <small class="sc">{{ scaleOf(set.effortScale) }}</small>{{ convert(scaleOf(set.effortScale), set.rir) }} }</td>
+                          <td class="note">{{ set.stepNumber }}@if (set.side) { <span class="sd">{{ (set.side === 'left' ? 'L' : 'R') | t }}</span> }</td><td class="num">{{ set.weight }}<small>kg</small>@if (open()) { @if (mark(set); as m) { <span class="mk" [class.up]="m.dir === 'up'" [class.down]="m.dir === 'down'" [attr.title]="markLabel(m) | t">@if (m.dir !== 'same') { <span aria-hidden="true">{{ m.dir === 'up' ? '▲' : '▼' }} </span>}<span class="sr">{{ markLabel(m) | t }}: </span>{{ markText(m) }}</span> } }</td><td class="num">{{ set.repetitions }}@if (set.unit === 'seconds') {<small>s</small>}</td><td class="num" [class.failed]="set.toFailure">@if (set.toFailure) { {{ 'Failure' | t }} } @else { <small class="sc">{{ scaleOf(set.effortScale) }}</small>{{ convert(scaleOf(set.effortScale), set.rir) }} }</td>
                           @if (open()) { <td class="do"><button type="button" class="link" (click)="startEdit(set)" [attr.aria-label]="'Edit set {n}' | t: { n: setLabel(set) }">{{ 'Edit' | t }}</button><button type="button" class="link bad" (click)="confirmDeleteSet(b, set)" [attr.aria-label]="'Delete set {n}' | t: { n: setLabel(set) }">{{ 'Delete' | t }}</button></td> }
                         </tr>
                       }
@@ -78,14 +80,15 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
                   </tbody>
                 </table>
               }
-              @if (noteFor(b.id) || noteOpen().has(b.id)) {
-                <label class="fld exnote"><span>{{ 'Note on {name}, saved when you leave the box' | t: { name: b.name } }}</span><textarea class="in" rows="2" [placeholder]="'Seat height, how it felt…' | t" [ngModel]="noteFor(b.id)" (ngModelChange)="draftNote(b.id, $event)" (blur)="saveExerciseNote(b.id)"></textarea></label>
-              } @else if (b.sets.length || open()) { <button type="button" class="link addnote" (click)="openNote(b.id)" [attr.aria-label]="'Add a note on {name}' | t: { name: b.name }">{{ 'Add a note' | t }}</button> }
-              @if (adding() === b.id) { <app-set-entry [start]="addStart()" [side]="addSide()" [busy]="busy()" (saved)="addSet($event)" (cancel)="adding.set(0)" /> }
+              @if (adding() === b.id) { <app-set-entry [heading]="{ name: b.name, set: ('Set {n}' | t: { n: slotFor(b.id).step }) }" [unit]="unitOf(b)" [start]="addStart()" [side]="addSide()" [busy]="busy()" (saved)="addSet($event)" (cancel)="adding.set(0)" /> }
               @else if (open()) {
                 <div class="acts"><button type="button" class="btn line plus" (click)="startAdd(b.id)">{{ logLabel(b) }}</button>
                   @if (s.status === 'in_progress' && b.id === lastLogged()) { @if (nextBlock(); as n) { <button type="button" class="btn plus" (click)="goTo(n.id)">{{ 'Next: {name}' | t: { name: n.name } }}</button> } }</div>
               }
+              <!-- Always last, so it never sits between the sets and the form. -->
+              @if (noteFor(b.id) || noteOpen().has(b.id)) {
+                <label class="fld exnote"><span>{{ 'Note on {name}, saved when you leave the box' | t: { name: b.name } }}</span><textarea class="in" rows="2" [placeholder]="'Seat height, how it felt…' | t" [ngModel]="noteFor(b.id)" (ngModelChange)="draftNote(b.id, $event)" (blur)="saveExerciseNote(b.id)"></textarea></label>
+              } @else if (b.sets.length || open()) { <button type="button" class="link addnote" (click)="openNote(b.id)" [attr.aria-label]="'Add a note on {name}' | t: { name: b.name }">{{ 'Add a note' | t }}</button> }
             }
           </section>
         } @empty {
@@ -142,7 +145,12 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
     .sd { padding-left: .3em; font-weight: 700; }
     .tog { display: flex; align-items: baseline; gap: 14px; flex: 1; text-align: left; min-height: 56px; min-width: 0; flex-wrap: wrap; }
     .tog .name { font-size: clamp(24px, 3.1vw, 46px); }
-    .tog:hover .name { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+    /* Only with a mouse: on a phone the hover stays after a tap and looks like a mark. */
+    @media (hover: hover) { .tog:hover .name { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; } }
+    /* The exercise being filled: a solid block, like its form. */
+    .active .tog { background: var(--field); color: var(--on-field); padding: 10px 14px; }
+    .active .tog .note, .active .tog .muscle { color: var(--on-field-soft); opacity: 1; }
+    .now { margin-left: auto; font: 700 14px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 6px 9px; background: var(--on-field); color: var(--field); }
     table { width: 100%; border-collapse: collapse; margin-bottom: 14px; table-layout: fixed; }
     /* Same column widths in every table, so the numbers line up from one exercise to the next. */
     th:nth-child(1) { width: 15%; } th:nth-child(2) { width: 25%; } th:nth-child(3) { width: 17%; } th:nth-child(4) { width: 25%; }
@@ -251,7 +259,7 @@ export class SessionDetailPage implements OnInit {
       out[+id] = {
         note: this.allSessions().find((x) => x.id === sets[0].wsessionId)?.exerciseNotes?.[id] ?? '',
         date: new Date(sets[0].createdAt).toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
-        text: sets.map((s) => `${s.side ? `${t(s.side === 'left' ? 'L' : 'R')} ` : ''}${s.weight} kg × ${s.repetitions}`).join(' · '),
+        text: sets.map((s) => `${s.side ? `${t(s.side === 'left' ? 'L' : 'R')} ` : ''}${setText(s.weight, s.repetitions, s.unit)}`).join(' · '),
       };
     }
     return out;
@@ -272,7 +280,7 @@ export class SessionDetailPage implements OnInit {
   /** The set against the same set (number and side) of last time; null when there was none. */
   protected mark(set: ExerciseSet): SetMark | null { return compareSet(set, this.history()[set.exerciseId] ?? []); }
   protected markLabel(m: SetMark): string { return m.dir === 'up' ? 'Better than last time' : m.dir === 'down' ? 'Worse than last time' : 'Same as last time'; }
-  protected readonly volume = computed(() => this.sets().reduce((a, s) => a + s.weight * s.repetitions, 0));
+  protected readonly volume = computed(() => volume(this.sets()));
   protected readonly logged = computed(() => new Set(this.sets().map((s) => s.exerciseId)).size);
 
   /** Routine exercises first in their order, then anything else in the order it was trained. */
@@ -289,10 +297,20 @@ export class SessionDetailPage implements OnInit {
         name: byId.get(id)?.name ?? `Exercise ${id}`,
         muscle: byId.get(id)?.muscleGroup ?? '',
         unilateral: !!byId.get(id)?.unilateral,
+        timed: !!byId.get(id)?.timed,
         sets: this.sets().filter((s) => s.exerciseId === id).sort(bySetThenSide),
       };
     });
   });
+
+  /**
+   * The exercise being filled: the one with the form open, else the last one
+   * logged, so it stays marked during the rest. 0 when there is none.
+   */
+  protected readonly activeId = computed(() => (this.open() ? this.adding() || this.editing()?.exerciseId || this.lastLogged() : 0));
+
+  protected unitOf(b: Block | undefined): SetUnit { return b?.timed ? 'seconds' : 'reps'; }
+  protected allTimed(b: Block): boolean { return b.sets.every((s) => s.unit === 'seconds'); }
 
   protected readonly filled = computed(() => {
     const done = new Set(this.sets().map((s) => s.exerciseId));
@@ -470,6 +488,19 @@ export class SessionDetailPage implements OnInit {
     });
   }
 
+  /** Switches the exercise between seconds and reps, for this person. Sets already logged keep their unit. */
+  protected toggleTimed(b: Block) {
+    this.busy.set(true); this.error.set(null);
+    this.exerciseService.setTimed(b.id, !b.timed).subscribe({
+      next: ({ data }) => {
+        this.busy.set(false);
+        this.exercises.update((list) => list.map((e) => (e.id === b.id ? { ...e, timed: !!data.timed } : e)));
+        if (this.adding() === b.id) this.startAdd(b.id);
+      },
+      error: this.fail,
+    });
+  }
+
   protected goTo(id: number) {
     this.closed.update((c) => { const n = new Set(c); n.delete(id); return n; });
     this.startAdd(id);
@@ -484,13 +515,17 @@ export class SessionDetailPage implements OnInit {
    * Opens the entry with the numbers of the previous set (today's, or else last
    * session's first), so repeating it takes one tap. By side, the previous set
    * of the same side; `from` fills the second side with what the first got.
+   * Only sets in the exercise's unit count: 8 reps are not 8 seconds.
    */
   protected startAdd(id: number, from?: SetValues) {
     this.editing.set(null);
     const { side } = this.slotFor(id);
     const same = (x: ExerciseSet) => !side || x.side === side;
-    const today = this.blocks().find((b) => b.id === id)?.sets ?? [];
-    const prev = today.filter(same).at(-1) ?? this.history()[id]?.find(same) ?? today.at(-1) ?? this.history()[id]?.[0];
+    const block = this.blocks().find((b) => b.id === id);
+    const inUnit = (x: ExerciseSet) => (x.unit ?? 'reps') === this.unitOf(block);
+    const today = (block?.sets ?? []).filter(inUnit);
+    const before = (this.history()[id] ?? []).filter(inUnit);
+    const prev = today.filter(same).at(-1) ?? before.find(same) ?? today.at(-1) ?? before[0];
     const scale = this.effort.last();
     this.addStart.set(from ? { ...from, toFailure: false, side } : prev ? { weight: prev.weight, repetitions: prev.repetitions, rir: prev.rir, toFailure: false, scale, side } : { weight: 0, repetitions: 0, rir: null, toFailure: false, scale, side });
     this.addSide.set(side);
@@ -500,12 +535,13 @@ export class SessionDetailPage implements OnInit {
   protected addSet(v: SetValues) {
     const exerciseId = this.adding();
     const { step } = this.slotFor(exerciseId);
+    const unit = this.unitOf(this.blocks().find((b) => b.id === exerciseId));
     const side = v.side ?? undefined;
     const atStep = this.sets().filter((s) => s.exerciseId === exerciseId && s.stepNumber === step);
     // The side a set starts with is the one the next sets start with.
     if (side && !atStep.length) rememberFirstSide(side);
     this.busy.set(true); this.error.set(null);
-    this.setService.create({ wsessionId: this.id, exerciseId, weight: v.weight, repetitions: v.repetitions, rir: v.rir ?? undefined, toFailure: v.toFailure, effortScale: v.scale === 'RPE' ? 'rpe' : 'rir', side, stepNumber: step }).subscribe({
+    this.setService.create({ wsessionId: this.id, exerciseId, weight: v.weight, repetitions: v.repetitions, unit, rir: v.rir ?? undefined, toFailure: v.toFailure, effortScale: v.scale === 'RPE' ? 'rpe' : 'rir', side, stepNumber: step }).subscribe({
       next: (res) => {
         this.busy.set(false); this.lastLogged.set(exerciseId); this.sets.update((s) => [...s, res.data]);
         // One side done: the other side of the same set comes next, without a rest.
@@ -535,7 +571,7 @@ export class SessionDetailPage implements OnInit {
 
   protected confirmDeleteSet(b: Block, set: ExerciseSet) {
     this.dialog().open({
-      title: 'Delete set?', message: t('Set {n} of {name}, {weight} kg for {reps}.', { n: this.setLabel(set), name: b.name, weight: set.weight, reps: set.repetitions }), confirmText: 'Delete set',
+      title: 'Delete set?', message: t('Set {n} of {name}, {weight} kg for {reps}.', { n: this.setLabel(set), name: b.name, weight: set.weight, reps: amount(set.repetitions, set.unit) }), confirmText: 'Delete set',
       onConfirm: () => this.setService.delete(set.id).subscribe({ next: () => { this.toast.show('Set deleted'); this.loadSets(); }, error: this.fail }),
     });
   }

@@ -40,7 +40,7 @@ export class LocalStore {
   }
 
   private set(s: LocalSet, sessionId: number): ExerciseSet {
-    return { id: s.id ?? s.localId!, wsessionId: sessionId, exerciseId: s.exerciseId, stepNumber: s.stepNumber, weight: s.weight, repetitions: s.repetitions, rir: s.rir, toFailure: s.toFailure, effortScale: s.effortScale, side: s.side ?? null, createdAt: s.createdAt, clientId: s.clientId, updatedAt: s.updatedAt };
+    return { id: s.id ?? s.localId!, wsessionId: sessionId, exerciseId: s.exerciseId, stepNumber: s.stepNumber, weight: s.weight, repetitions: s.repetitions, rir: s.rir, toFailure: s.toFailure, effortScale: s.effortScale, side: s.side ?? null, unit: s.unit ?? 'reps', createdAt: s.createdAt, clientId: s.clientId, updatedAt: s.updatedAt };
   }
 
   /** By the API's id or by the local one that stood for it. */
@@ -138,7 +138,7 @@ export class LocalStore {
       clientId: crypto.randomUUID(), id: null, localId: newLocalId(), sessionClientId: s.clientId,
       exerciseId: dto.exerciseId, stepNumber: dto.stepNumber, weight: dto.weight, repetitions: dto.repetitions,
       // Same as the API: failure is RIR 0, and RIR 3 when none was given.
-      rir: dto.toFailure ? 0 : dto.rir ?? 3, toFailure: !!dto.toFailure, effortScale: dto.effortScale ?? 'rir', side: dto.side ?? null,
+      rir: dto.toFailure ? 0 : dto.rir ?? 3, toFailure: !!dto.toFailure, effortScale: dto.effortScale ?? 'rir', side: dto.side ?? null, unit: dto.unit ?? 'reps',
       createdAt: now, updatedAt: now, dirty: 1, rev: 1,
     };
     await db.sets.add(row);
