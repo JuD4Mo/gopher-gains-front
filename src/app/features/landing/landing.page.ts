@@ -2,6 +2,7 @@ import { Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { PlateComponent } from '../../shared/components/ui';
+import { canInstallOnIos } from '../../shared/install';
 import { TPipe, lang, setLang } from '../../core/i18n/i18n';
 
 @Component({
@@ -18,10 +19,11 @@ import { TPipe, lang, setLang } from '../../core/i18n/i18n';
       <div class="venue on-field black">
         <p class="strip">{{ 'Write down every set' | t }}</p>
         @if (!splash()) {
-        <p class="note">{{ 'A training log. Then lift a little more. Without an account it stays on this device; sign in later to keep it.' | t }}</p>
+        <p class="note">{{ (auth.accounts ? 'A training log. Then lift a little more. Without an account it stays on this device; sign in later to keep it.' : 'A training log. Then lift a little more. What you log stays on this device.') | t }}
+          @if (install) { <b class="ios">{{ 'On iPhone, install it before you start: in Safari tap Share, then Add to Home Screen. The installed app keeps its own data.' | t }}</b> }</p>
         <div class="acts">
-          <a routerLink="/login" class="btn big">{{ 'Log in' | t }}</a>
-          <button type="button" class="btn big line" [disabled]="busy()" (click)="start()">{{ 'Start without an account' | t }}</button>
+          @if (auth.accounts) { <a routerLink="/login" class="btn big">{{ 'Log in' | t }}</a> }
+          <button type="button" class="btn big" [class.line]="auth.accounts" [disabled]="busy()" (click)="start()">{{ (auth.accounts ? 'Start without an account' : 'Start') | t }}</button>
           <button type="button" class="link lang" [attr.lang]="other" (click)="setLang(other)">{{ other === 'es' ? 'Español' : 'English' }}</button>
         </div>
         }
@@ -40,6 +42,7 @@ import { TPipe, lang, setLang } from '../../core/i18n/i18n';
     .venue { background: var(--field); color: var(--on-field); padding: clamp(16px, 2vw, 28px) var(--gut) calc(clamp(16px, 2vw, 28px) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto 1fr auto; gap: 8px 34px; align-items: center; }
     .venue .strip { font-weight: 900; text-transform: uppercase; letter-spacing: -.03em; line-height: 1; font-size: clamp(26px, 3.1vw, 54px); margin: 0; padding-left: .15em; }
     .venue .note { margin: 0; }
+    .ios { display: block; margin-top: 8px; color: var(--on-field); }
     .acts { padding: 0; }
     .lang { color: inherit; min-height: 44px; }
     @media (max-width: 980px) {
@@ -55,7 +58,8 @@ import { TPipe, lang, setLang } from '../../core/i18n/i18n';
 export class LandingPage {
   /** Shown for a moment when the app opens, without the buttons. */
   readonly splash = input(false);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
+  protected readonly install = canInstallOnIos();
   private readonly router = inject(Router);
   protected readonly busy = signal(false);
   /** The language the link switches to. */

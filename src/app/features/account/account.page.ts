@@ -20,12 +20,13 @@ import { TPipe, lang, setLang } from '../../core/i18n/i18n';
           <div class="body">
             <div class="fld"><span>{{ 'Without an account' | t }}</span>
               <p class="mail">{{ 'Everything you log is only on this device.' | t }}</p>
-              <p class="note">{{ 'Sign in or create an account to keep it safe and use it on your other devices. What you did here moves to the account.' | t }}</p>
+              @if (auth.accounts) { <p class="note">{{ 'Sign in or create an account to keep it safe and use it on your other devices. What you did here moves to the account.' | t }}</p> }
+              @else { <p class="note">{{ 'There are no accounts yet. If you delete the app or clear the browser data, what you logged is lost.' | t }}</p> }
             </div>
-            <div class="acts">
+            @if (auth.accounts) { <div class="acts">
               <button type="button" class="btn big" [disabled]="busy()" (click)="enter('login')">{{ 'Log in' | t }}</button>
               <button type="button" class="btn big line" [disabled]="busy()" (click)="enter('register')">{{ 'Create account' | t }}</button>
-            </div>
+            </div> }
             <div class="pass">
               <h2 class="shout h2">{{ 'This device' | t }}</h2>
               <p class="note">{{ 'Erases your sessions, sets and routines from this device and goes back to the start.' | t }}</p>

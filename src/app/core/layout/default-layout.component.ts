@@ -39,7 +39,7 @@ const NAV: NavItem[] = [
         <app-sync-status />
         <button type="button" class="tool" (click)="theme.toggle()">{{ (theme.theme() === 'dark' ? 'Light' : 'Dark') | t }}</button>
         <a routerLink="/account" class="tool acct" [attr.aria-current]="active('/account') ? 'page' : null">{{ 'Account' | t }}</a>
-        @if (auth.guest()) { <a routerLink="/account" class="tool">{{ 'Sign in' | t }}</a> }
+        @if (auth.guest()) { @if (auth.accounts) { <a routerLink="/account" class="tool">{{ 'Sign in' | t }}</a> } }
         @else { <button type="button" class="tool" (click)="auth.logout()">{{ 'Sign out' | t }}</button> }
         <a routerLink="/sessions/new" class="go">{{ 'Start workout' | t }}</a>
       </div>
@@ -71,7 +71,7 @@ const NAV: NavItem[] = [
                 <button type="button" lang="es" [attr.aria-pressed]="lang === 'es'" (click)="setLang('es')">Español</button>
               </span></div>
             <a class="line" routerLink="/account" [attr.aria-current]="active('/account') ? 'page' : null" (click)="closeMenu()">{{ 'Account' | t }}</a>
-            @if (auth.guest()) { <a class="line" routerLink="/account" (click)="closeMenu()">{{ 'Sign in' | t }}</a> }
+            @if (auth.guest()) { @if (auth.accounts) { <a class="line" routerLink="/account" (click)="closeMenu()">{{ 'Sign in' | t }}</a> } }
             @else { <button type="button" class="line" (click)="auth.logout()">{{ 'Sign out' | t }}</button> }
             <a routerLink="/sessions/new" class="btn wide" (click)="closeMenu()">{{ 'Start workout' | t }}</a>
           </div>

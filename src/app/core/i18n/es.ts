@@ -452,6 +452,10 @@ export const ES: Record<string, string> = {
   '{weight} kg × {reps} on {day}': '{weight} kg × {reps} el {day}',
   'Uses your best set of 1 to 12 reps of each side in the 4 weeks before you last did this exercise.': 'Usa tu mejor serie de 1 a 12 repeticiones de cada lado en las 4 semanas antes de la última vez que hiciste este ejercicio.',
   'Only catalog exercises have a personal choice to reset': 'Solo los ejercicios del catálogo tienen una elección personal que restablecer',
+  // The web version without accounts, and installing it on an iPhone.
+  'A training log. Then lift a little more. What you log stays on this device.': 'Un registro de entrenamiento. Y luego, levantar un poco más. Lo que registras se queda en este dispositivo.',
+  'On iPhone, install it before you start: in Safari tap Share, then Add to Home Screen. The installed app keeps its own data.': 'En iPhone, instálala antes de empezar: en Safari toca Compartir y luego Añadir a pantalla de inicio. La app instalada guarda sus propios datos.',
+  'There are no accounts yet. If you delete the app or clear the browser data, what you logged is lost.': 'Todavía no hay cuentas. Si borras la app o los datos del navegador, se pierde lo que registraste.',
   // Timed exercises: logged in seconds.
   'Now': 'Ahora',
   'Seconds': 'Segundos',

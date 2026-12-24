@@ -17,11 +17,11 @@ import { SessionDetailPage } from './features/sessions/session-detail.page';
 import { AssignmentPage } from './features/assignments/assignment.page';
 import { AccountPage } from './features/account/account.page';
 import { ProgressPage } from './features/progress/progress.page';
-import { adminGuard, authGuard, guestGuard } from './core/guards';
+import { accountsGuard, adminGuard, authGuard, guestGuard } from './core/guards';
 
 export const routes: Routes = [
   { canActivate: [guestGuard], path: '',      component: LandingPage, title: 'Gopher Gains' },
-  { canActivate: [guestGuard], path: 'login', component: LoginPage,   title: 'Sign In' },
+  { canActivate: [guestGuard, accountsGuard], path: 'login', component: LoginPage,   title: 'Sign In' },
   {
     path: '',
     component: DefaultLayoutComponent,

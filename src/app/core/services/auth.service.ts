@@ -58,6 +58,8 @@ export class AuthService {
   readonly home = computed(() => (this.isAdmin() ? '/admin' : '/my'));
   /** Using the app without an account. */
   readonly guest = this.guestMode.active;
+  /** Whether there is a server to sign in to. Without one the app never offers it. */
+  readonly accounts = environment.accounts;
 
   private create(): Keycloak {
     const kc = new Keycloak({ url: environment.keycloakUrl, realm: environment.keycloakRealm, clientId: environment.keycloakClient });
@@ -112,6 +114,8 @@ export class AuthService {
     this.me.set(GUEST);
     this.currentRole.set('user');
     await this.sync.openGuest();
+    // This is the only copy: ask the browser not to clear it when space runs low.
+    void navigator.storage?.persist?.().catch(() => false);
   }
 
   /** Erases what was done without an account here, and goes back to the door. */

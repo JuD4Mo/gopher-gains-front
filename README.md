@@ -128,6 +128,7 @@ The defaults work for local development. To change them, copy `.env.template` to
 | `NG_APP_KEYCLOAK_URL` | `http://localhost:8081` |
 | `NG_APP_KEYCLOAK_REALM` | `gopher-gains` |
 | `NG_APP_KEYCLOAK_CLIENT` | `gopher-gains-web` |
+| `NG_APP_ACCOUNTS` | `on`; `off` when there is no server to sign in to |
 
 These values end up in the browser, so never put secrets here.
 
@@ -135,12 +136,27 @@ These values end up in the browser, so never put secrets here.
 |---|---|
 | `npm start` | Dev server |
 | `npm run build` | Production build |
+| `npm run build:web` | Production build without accounts, for a static host |
 | `python3 tools/make-art.py` | Draws the art again |
 | `sh tools/make-catalog.sh` | Writes the exercise catalog for the app without an account, from the compose database |
 | `npm run tauri dev` | Desktop app on top of the dev server |
 | `npm run tauri build` | Desktop installer |
 | `sh tools/build-apk.sh` | Android app in Docker, nothing for Android installed here: a signed APK in `dist/gopher-gains.apk`. Options (own signing key, servers, emulator) at the top of the script |
 | `npm run tauri android build -- --apk` | Android app (needs the Android SDK and NDK, `ANDROID_HOME` and `NDK_HOME`); the project is in `src-tauri/gen/android` |
+
+### On the web, and on an iPhone
+
+`npm run build:web` makes a version with no accounts (`NG_APP_ACCOUNTS=off`): it needs no API and no Keycloak, only a static host with HTTPS. On Cloudflare Pages, connect this repository with:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Build command | `npm run build:web` |
+| Build output directory | `dist/gopher-gains-front/browser` |
+
+`.node-version` picks Node. Every push to `main` publishes. Leave Cloudflare Web Analytics off: it changes `index.html`, and the service worker rejects a file that is not the one it was built with. Keep the address once people use it, since the data on each device belongs to it.
+
+An iPhone installs it from Safari: *Share*, then *Add to Home Screen*. The installed app keeps its data apart from Safari's. iOS has no vibration for web apps, so the end of a rest only shows on screen.
 
 ### Desktop app
 

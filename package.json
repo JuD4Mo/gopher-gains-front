@@ -8,6 +8,7 @@
     "prebuild": "npm run env:generate",
     "start": "npm run env:generate && ng serve --poll 2000",
     "build": "npm run env:generate && ng build",
+    "build:web": "NG_APP_ACCOUNTS=off npm run build",
     "watch": "ng build --watch --configuration development",
     "dev": "ng serve --poll 2000",
     "tauri": "tauri",

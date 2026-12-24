@@ -40,6 +40,8 @@ const apiUrl = vars.NG_APP_API_URL || 'http://localhost:8080/api/v1';
 const keycloakUrl = vars.NG_APP_KEYCLOAK_URL || 'http://localhost:8081';
 const keycloakRealm = vars.NG_APP_KEYCLOAK_REALM || 'gopher-gains';
 const keycloakClient = vars.NG_APP_KEYCLOAK_CLIENT || 'gopher-gains-web';
+// 'off' when there is no server to sign in to: the app only offers to work without an account.
+const accounts = vars.NG_APP_ACCOUNTS !== 'off';
 const title = vars.NG_APP_TITLE || 'Gopher Gains';
 
 const devContent = `export const environment = {
@@ -49,6 +51,7 @@ const devContent = `export const environment = {
   keycloakRealm: '${keycloakRealm}',
   keycloakClient: '${keycloakClient}',
   title: '${title}',
+  accounts: ${accounts},
 };
 `;
 
@@ -59,6 +62,7 @@ const prodContent = `export const environment = {
   keycloakRealm: '${keycloakRealm}',
   keycloakClient: '${keycloakClient}',
   title: '${title}',
+  accounts: ${accounts},
 };
 `;
 

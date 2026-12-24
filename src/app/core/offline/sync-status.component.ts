@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { t } from '../i18n/i18n';
+import { environment } from '../../../environments/environment';
 import { SyncService } from './sync.service';
 
 /**
@@ -32,7 +33,7 @@ import { SyncService } from './sync.service';
 export class SyncStatusComponent {
   protected readonly sync = inject(SyncService);
   private readonly router = inject(Router);
-  protected readonly signIn = t('Sign in to keep it');
+  protected readonly signIn = t(environment.accounts ? 'Sign in to keep it' : 'Account');
   protected readonly syncNow = t('Sync now');
   protected readonly warn = computed(() => ['offline', 'error', 'guest'].includes(this.sync.state()));
 
