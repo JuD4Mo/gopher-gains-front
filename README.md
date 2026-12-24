@@ -146,13 +146,13 @@ These values end up in the browser, so never put secrets here.
 
 ### On the web, and on an iPhone
 
-`npm run build:web` makes a version with no accounts (`NG_APP_ACCOUNTS=off`): it needs no API and no Keycloak, only a static host with HTTPS. On Cloudflare Pages, connect this repository with:
+`npm run build:web` makes a version with no accounts (`NG_APP_ACCOUNTS=off`): it needs no API and no Keycloak, only a static host with HTTPS. On Cloudflare it is a Worker with static files only (`wrangler.jsonc`), connected to this repository with:
 
 | Setting | Value |
 |---|---|
 | Production branch | `main` |
 | Build command | `npm run build:web` |
-| Build output directory | `dist/gopher-gains-front/browser` |
+| Deploy command | `npx wrangler deploy` |
 
 `.node-version` picks Node. Every push to `main` publishes. Leave Cloudflare Web Analytics off: it changes `index.html`, and the service worker rejects a file that is not the one it was built with. Keep the address once people use it, since the data on each device belongs to it.
 
