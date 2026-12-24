@@ -1,4 +1,5 @@
-import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../core/services/auth.service';
@@ -9,6 +10,7 @@ import type { Exercise } from '../../models/exercise.model';
 import type { WorkoutSession } from '../../models/session.model';
 import type { ExerciseSet } from '../../models/exercise-set.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
+import { capital, findExercises } from '../../shared/format';
 import { oneRm } from '../../shared/sides';
 import { setText } from '../../shared/unit';
 import { bestPerSession, drawsSeconds, goingUp, type ProgressLine } from '../../shared/progress';
@@ -17,11 +19,11 @@ import { catchError, of, forkJoin } from 'rxjs';
 import { TPipe, locale, t } from '../../core/i18n/i18n';
 
 interface RecordRow { key: string; name: string; weight: string; date: string; oneRm: number; }
-interface NamedLine extends ProgressLine { name: string; }
+interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
 
 @Component({
   selector: 'app-progress',
-  imports: [TPipe, RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent, LineChartComponent],
+  imports: [TPipe, FormsModule, RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent, LineChartComponent],
   template: `
     <div class="sheet">
       <app-page-head title="Progress" [strip]="true" art="bars" note="Every set you logged." />
@@ -39,13 +41,19 @@ interface NamedLine extends ProgressLine { name: string; }
         } @else {
           @if (current(); as line) {
             <section class="byex" id="by-exercise">
-              <div class="byhead">
-                <h2 class="shout h2">{{ 'By exercise' | t }}</h2>
-                <label class="fld pickex"><span>{{ 'Exercise' | t }}</span>
-                  <select class="in" [value]="line.key" (change)="selected.set($any($event.target).value)">
-                    @for (l of lines(); track l.key) { <option [value]="l.key" [selected]="l.key === line.key">{{ l.name }}</option> }
-                  </select>
-                </label>
+              <h2 class="shout h2">{{ 'By exercise' | t }}</h2>
+              <div class="pickex">
+                @if (picking()) {
+                  <label class="fld"><span>{{ 'Exercise' | t }}</span><input #search class="in" type="search" [placeholder]="'Search by name or muscle' | t" autocomplete="off" [(ngModel)]="query" name="query" (keydown.escape)="close()" /></label>
+                  <div class="opts">
+                    @for (l of found(); track l.key) { <button type="button" [attr.aria-current]="l.key === line.key ? 'true' : null" (click)="pick(l.key)"><span class="name">{{ l.name }}</span><span class="muscle">{{ capital(l.exercise.muscleGroup) }}</span></button> }
+                    @empty { <p class="note">{{ 'Try another name.' | t }}</p> }
+                  </div>
+                  <button type="button" class="link" (click)="close()">{{ 'Cancel' | t }}</button>
+                } @else {
+                  <div class="fld"><span>{{ 'Exercise' | t }}</span></div>
+                  <div class="chosen"><span class="name">{{ line.name }}</span><span class="muscle">{{ capital(line.exercise.muscleGroup) }}</span>@if (lines().length > 1) { <button #change type="button" class="link" (click)="open()">{{ 'Change' | t }}</button> }</div>
+                }
               </div>
               <app-line-chart [points]="line.points" [unit]="line.unit" />
               <p class="note">{{ lineChange() }}</p>
@@ -69,8 +77,13 @@ interface NamedLine extends ProgressLine { name: string; }
     @media (max-width: 620px) { .rec { flex-basis: 100%; align-items: flex-start; } }
     .byex { margin-top: 40px; }
     .best { margin-top: 56px; }
-    .byhead { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
-    .pickex { width: min(100%, 420px); }
+    .pickex { max-width: 620px; margin: 14px 0 22px; }
+    .opts { max-height: 330px; overflow-y: auto; }
+    .opts button, .chosen { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; min-height: 52px; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--hair); text-align: left; }
+    .opts .name, .chosen .name { font-size: 19px; } .chosen .name { flex: 1; }
+    .opts [aria-current] .name { font-weight: 700; }
+    .opts button:hover { background: var(--field); color: var(--on-field); padding-left: 10px; } .opts button:hover .muscle { color: var(--on-field-soft); opacity: 1; }
+    .opts :focus-visible { outline-offset: -3px; }
     /* A row of "Best sets" is a button: drop the browser's button look. */
     button.track { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--hair); }
   `,
@@ -94,6 +107,19 @@ export class ProgressPage implements OnInit {
   /** The line picked; null shows the first one. */
   protected readonly selected = signal<string | null>(null);
   protected readonly current = computed(() => this.lines().find((l) => l.key === this.selected()) ?? this.lines()[0] ?? null);
+  /** Choosing another exercise for the chart. */
+  protected readonly picking = signal(false);
+  protected readonly query = signal('');
+  protected readonly capital = capital;
+  /** The lines whose exercise matches the search; with nothing typed, the one trained last first. */
+  protected readonly found = computed(() => {
+    const lines = this.lines();
+    if (!this.query().trim()) return lines;
+    return findExercises([...new Set(lines.map((l) => l.exercise))], this.query()).flatMap((e) => lines.filter((l) => l.exercise === e));
+  });
+  private readonly injector = inject(Injector);
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('search');
+  private readonly changeButton = viewChild<ElementRef<HTMLButtonElement>>('change');
   /** From the first point shown to the last. */
   protected readonly lineChange = computed(() => {
     const pts = this.current()?.points ?? [];
@@ -215,20 +241,42 @@ export class ProgressPage implements OnInit {
 
   private buildLines(exercises: Exercise[]) {
     const startOf = new Map(this.sessions().filter((s) => s.startTime).map((s) => [s.id, s.startTime] as [number, string]));
-    const names = new Map(exercises.map((e) => [e.id, e.name]));
+    const byId = new Map(exercises.map((e) => [e.id, e]));
     this.allLines.set(bestPerSession(this.sets(), startOf, Infinity));
     const lines: NamedLine[] = [];
     for (const l of bestPerSession(this.sets(), startOf)) {
-      const name = names.get(l.exerciseId);
-      if (!name) continue;
-      lines.push({ ...l, name: [name, ...(l.side ? [t(l.side === 'left' ? 'Left' : 'Right')] : []), ...(l.unit === 'seconds' ? [t('By time')] : [])].join(' · ') });
+      const exercise = byId.get(l.exerciseId);
+      if (!exercise) continue;
+      lines.push({ ...l, exercise, name: [exercise.name, ...(l.side ? [t(l.side === 'left' ? 'Left' : 'Right')] : []), ...(l.unit === 'seconds' ? [t('By time')] : [])].join(' · ') });
     }
     this.lines.set(lines);
+  }
+
+  protected open() {
+    this.query.set('');
+    this.picking.set(true);
+    this.focus(this.searchBox);
+  }
+
+  protected close() {
+    this.picking.set(false);
+    this.focus(this.changeButton);
+  }
+
+  protected pick(key: string) {
+    this.selected.set(key);
+    this.close();
+  }
+
+  /** The pressed button is gone after the change, so the keyboard needs a new place. */
+  private focus(target: () => ElementRef<HTMLElement> | undefined) {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** Opens a line in the chart, from a row of "Best sets". */
   protected show(key: string) {
     this.selected.set(key);
+    this.picking.set(false);
     document.getElementById('by-exercise')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
