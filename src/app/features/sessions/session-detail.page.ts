@@ -170,7 +170,7 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
     .opts .name { font-size: 20px; } .opts button:hover { background: var(--field); color: var(--on-field); padding: 10px 12px; } .opts button:hover .note, .opts button:hover .muscle { color: var(--on-field-soft); opacity: 1; }
     .end { display: grid; grid-template-columns: 2fr 1.2fr 1fr; gap: 24px 46px; align-items: end; padding-top: 44px; }
     .lab { font-weight: 700; font-size: 15px; }
-    .last { margin: -4px 0 12px; }
+    .last { margin: -4px 0 12px; } .active .last { margin-top: 8px; }
     .lastnote { display: block; font-style: italic; }
     .exnote { margin: 12px 0; max-width: 60ch; }
     .addnote { display: inline-block; margin: 8px 0 12px; }
