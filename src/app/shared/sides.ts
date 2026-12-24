@@ -28,6 +28,15 @@ export function bySetThenSide(a: ExerciseSet, b: ExerciseSet): number {
   return a.stepNumber - b.stepNumber || sideOrder(a.side) - sideOrder(b.side);
 }
 
+/**
+ * The exercises in the order they were trained, each placed by its first set.
+ * By time and not by id: ids made on the device are negative and go down.
+ */
+export function trainedOrder(sets: Pick<ExerciseSet, 'exerciseId' | 'createdAt'>[]): number[] {
+  const byTime = [...sets].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  return [...new Set(byTime.map((s) => s.exerciseId))];
+}
+
 /** Same estimate as the API: Epley and Brzycki averaged, only for 1 to 12 reps. */
 export function oneRm(weight: number, reps: number): number | null {
   if (reps < 1 || reps > 12 || weight <= 0) return null;

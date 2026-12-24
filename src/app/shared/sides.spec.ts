@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseSet, Side } from '../models/exercise-set.model';
-import { bySetThenSide, catalogUnilateral, nextSlot, oneRm } from './sides';
+import { bySetThenSide, catalogUnilateral, nextSlot, oneRm, trainedOrder } from './sides';
 
 const set = (stepNumber: number, side: Side | null = null, id = stepNumber * 10 + (side === 'right' ? 2 : side === 'left' ? 1 : 0)): ExerciseSet => ({
   id, wsessionId: 1, exerciseId: 1, stepNumber, weight: 10, repetitions: 8, rir: 2, toFailure: false, effortScale: 'rir', createdAt: '', side,
@@ -58,5 +58,16 @@ describe('oneRm', () => {
     expect(oneRm(100, 13)).toBeNull();
     expect(oneRm(100, 0)).toBeNull();
     expect(oneRm(0, 5)).toBeNull();
+  });
+});
+
+describe('trainedOrder', () => {
+  const at = (id: number, exerciseId: number, minute: number) => ({ id, exerciseId, createdAt: `2026-12-22T18:${String(minute).padStart(2, '0')}:00Z` });
+
+  it('follows the time, not the ids: those made on the device go down', () => {
+    expect(trainedOrder([at(-30, 7, 20), at(-20, 5, 10), at(-10, 9, 0)])).toEqual([9, 5, 7]);
+  });
+  it('places an exercise by its first set, also when some sets are synced', () => {
+    expect(trainedOrder([at(-40, 5, 30), at(-20, 7, 10), at(12, 5, 0)])).toEqual([5, 7]);
   });
 });
