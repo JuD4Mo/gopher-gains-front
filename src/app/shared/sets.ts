@@ -63,7 +63,12 @@ export function total(parts: Iterable<Volume>): Volume {
 
 const monday = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
 
-/** The last `count` weeks, oldest first and this one last, also those without training. A set belongs to the week its session started. */
+/**
+ * Up to the last `count` weeks, oldest first and this one last. They begin with
+ * the first week that has a set: before it there was no log, so a 0 would not
+ * mean a week off. After it, weeks without training stay. A set belongs to the
+ * week its session started.
+ */
 export function weeklyVolume(sets: ExerciseSet[], startOf: Map<number, string>, now: Date, count = 8): Week[] {
   const byWeek = new Map<number, ExerciseSet[]>();
   for (const s of sets) {
@@ -71,8 +76,9 @@ export function weeklyVolume(sets: ExerciseSet[], startOf: Map<number, string>, 
     byWeek.set(at, [...(byWeek.get(at) ?? []), s]);
   }
   const last = monday(now);
-  return Array.from({ length: count }, (_, i) => {
-    const start = new Date(last.getFullYear(), last.getMonth(), last.getDate() - 7 * (count - 1 - i));
+  const first = Math.min(last.getTime(), ...byWeek.keys());
+  const starts = Array.from({ length: count }, (_, i) => new Date(last.getFullYear(), last.getMonth(), last.getDate() - 7 * (count - 1 - i)));
+  return starts.filter((start) => start.getTime() >= first).map((start) => {
     const byExercise = new Map<number, Volume>();
     const list = (byWeek.get(start.getTime()) ?? []).filter(effective);
     for (const id of new Set(list.map((s) => s.exerciseId))) {

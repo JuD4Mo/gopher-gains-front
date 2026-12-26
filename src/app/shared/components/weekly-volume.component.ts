@@ -49,7 +49,10 @@ function changeWords(now: Volume, before: Volume | undefined): string {
                 (click)="picked.set($index)" (focus)="picked.set($index)"><i [style.height.%]="bar.height"></i></button>
             }
           </div>
-          <p class="ends note"><span>{{ day(weeks()[0].start) }}</span><span>{{ 'This week' | t }}</span></p>
+          <p class="ends note" [style.width.%]="weeks().length < 5 ? null : weeks().length * 12.5">
+            @if (weeks().length > 1) { <span>{{ day(weeks()[0].start) }}</span> @if (weeks().length < 5) { <span>·</span> } }
+            <span>{{ 'This week' | t }}</span>
+          </p>
         </div>
       }
     </div>
@@ -78,13 +81,16 @@ function changeWords(now: Volume, before: Volume | undefined): string {
     .big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 14px; }
     .big .num { font-size: clamp(40px, 4.6vw, 64px); } .big small { font-size: .4em; font-weight: 600; padding-left: .2em; }
     .columns { display: flex; align-items: stretch; height: clamp(120px, 14vw, 180px); border-bottom: 2px solid var(--ink); }
+    /* Room for 8 weeks from the first day, so the chart fills to the right instead of stretching one bar. */
     /* The whole column answers to a finger, also in a week without training. */
-    .columns button { flex: 1; min-width: 0; display: flex; align-items: flex-end; padding: 0 1.2%; }
-    .columns i { display: block; width: 100%; background: var(--edge); }
+    .columns button { flex: 0 0 12.5%; min-width: 0; display: flex; align-items: flex-end; padding: 0 1.2%; }
+    /* A week without sets keeps a mark, to show there is something to tap. */
+    .columns i { display: block; width: 100%; min-height: 4px; background: var(--edge); }
     .columns .on i { background: var(--ink); }
     .columns .on { box-shadow: inset 0 -5px 0 var(--ink); }
     .columns button:focus-visible { outline-offset: -3px; }
-    .ends { display: flex; justify-content: space-between; margin: 6px 0 0; font-size: 13px; }
+    .ends { display: flex; gap: 0 1ch; margin: 6px 0 0; font-size: 13px; }
+    .ends[style*='width'] { justify-content: space-between; }
     @media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
   `,
 })

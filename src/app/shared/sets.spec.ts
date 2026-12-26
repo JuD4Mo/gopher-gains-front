@@ -44,6 +44,12 @@ describe('weeklyVolume', () => {
     const weeks = weeklyVolume([set(1, 100, 8), set(2, 100, 7), set(1, 50, 10, { wsessionId: 2 }), set(1, 50, 10, { wsessionId: 3 })], starts, now, 3);
     expect(weeks.map((w) => [w.start.getDate(), w.sets, w.kg])).toEqual([[7, 0, 0], [14, 1, 500], [21, 2, 1500]]);
   });
+  it('begins with the first week that has a set, and keeps the empty ones after it', () => {
+    const three = new Map([[1, new Date(2026, 11, 8).toISOString()]]);
+    expect(weeklyVolume([set(1, 100, 8)], three, now).map((w) => [w.start.getDate(), w.sets])).toEqual([[7, 1], [14, 0], [21, 0]]);
+    expect(weeklyVolume([], new Map(), now)).toHaveLength(1);
+    expect(weeklyVolume([set(1, 50, 10, { wsessionId: 3 })], starts, now)).toHaveLength(8);
+  });
   it('splits a week by exercise, and the parts add up', () => {
     const [week] = weeklyVolume([set(1, 40, 10, { warmup: true }), set(2, 100, 8), set(3, 100, 7), set(1, 20, 12, { exerciseId: 2 }), set(1, 5, 9, { exerciseId: 3, warmup: true })], starts, now, 1);
     expect([...week.byExercise]).toEqual([[1, { sets: 2, kg: 1500 }], [2, { sets: 1, kg: 240 }]]);
