@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -6,6 +6,7 @@ import { AuthService } from '../services/auth.service';
 import { ThemeService } from '../services/theme.service';
 import { SyncStatusComponent } from '../offline/sync-status.component';
 import { ToastComponent } from '../../shared/components/toast.component';
+import { watchKeyboard } from '../../shared/keyboard';
 import { ToastService } from '../../shared/services/toast.service';
 import { GuestAdopt } from '../offline/guest-adopt';
 import { TPipe, lang, setLang, t, plural } from '../i18n/i18n';
@@ -99,6 +100,7 @@ export class DefaultLayoutComponent {
   protected readonly open = signal(false);
 
   constructor() {
+    inject(DestroyRef).onDestroy(watchKeyboard());
     // Right after signing in: say what moved from this device to the account.
     const adopt = inject(GuestAdopt);
     const toast = inject(ToastService);

@@ -12,9 +12,11 @@ import type { ExerciseSet } from '../../models/exercise-set.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
 import { capital, findExercises } from '../../shared/format';
 import { oneRm } from '../../shared/sides';
-import { setText } from '../../shared/unit';
-import { bestPerSession, drawsSeconds, goingUp, type ProgressLine } from '../../shared/progress';
+import { decimal, setText } from '../../shared/unit';
+import { effective, weeklyVolume } from '../../shared/sets';
+import { bestPerSession, goingUp, measureOf, valueOf, valueText, type ProgressLine } from '../../shared/progress';
 import { LineChartComponent } from '../../shared/components/line-chart.component';
+import { WeeklyVolumeComponent } from '../../shared/components/weekly-volume.component';
 import { catchError, of, forkJoin } from 'rxjs';
 import { TPipe, locale, t } from '../../core/i18n/i18n';
 
@@ -23,7 +25,7 @@ interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
 
 @Component({
   selector: 'app-progress',
-  imports: [TPipe, FormsModule, RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent, LineChartComponent],
+  imports: [TPipe, FormsModule, RouterLink, PageHeadComponent, FigureComponent, LoadingComponent, ErrorComponent, EmptyComponent, LineChartComponent, WeeklyVolumeComponent],
   template: `
     <div class="sheet">
       <app-page-head title="Progress" [strip]="true" art="bars" note="Every set you logged." />
@@ -39,6 +41,11 @@ interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
         @if (lines().length === 0) {
           <app-empty title="Nothing to show yet" message="Log sets and each exercise gets its line." art="bell"><a routerLink="/sessions/new" class="btn">{{ 'Start workout' | t }}</a></app-empty>
         } @else {
+          <section class="byex">
+            <h2 class="shout h2">{{ 'Weekly volume' | t }}</h2>
+            <app-weekly-volume [weeks]="weeks()" />
+            <p class="note">{{ 'Warm-up sets do not count. Left and right are one set, and their kilos add up.' | t }}</p>
+          </section>
           @if (current(); as line) {
             <section class="byex" id="by-exercise">
               <h2 class="shout h2">{{ 'By exercise' | t }}</h2>
@@ -56,14 +63,14 @@ interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
                 }
               </div>
               <app-line-chart [points]="line.points" [unit]="line.unit" />
-              <p class="note">{{ lineChange() }}</p>
+              <p class="note">{{ lineChange() }}@if (byStrength()) { <span class="how">{{ 'The line is your estimated strength: it puts weight, reps and effort together.' | t }}</span> }</p>
             </section>
           }
           @if (records().length) { <section class="best">
             <h2 class="shout h2">{{ 'Best sets' | t }}</h2>
             <div class="tracks">
               @for (r of records(); track r.key) {
-                <button type="button" class="track" [attr.aria-label]="('Show {name} in the chart' | t: { name: r.name })" (click)="show(r.key)"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="rec"><span class="val">{{ r.weight }}</span><span class="sub">1RM {{ r.oneRm }} kg · {{ r.date }}</span></span></button>
+                <button type="button" class="track" [attr.aria-label]="('Show {name} in the chart' | t: { name: r.name })" (click)="show(r.key)"><span class="ttl name">{{ r.name }}</span><span class="dots"></span><span class="rec"><span class="val">{{ r.weight }}</span><span class="sub">1RM {{ decimal(r.oneRm) }} kg · {{ r.date }}</span></span></button>
               }
             </div>
           </section> }
@@ -77,6 +84,7 @@ interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
     @media (max-width: 620px) { .rec { flex-basis: 100%; align-items: flex-start; } }
     .byex { margin-top: 40px; }
     .best { margin-top: 56px; }
+    .how { display: block; }
     .pickex { max-width: 620px; margin: 14px 0 22px; }
     .opts { max-height: 330px; overflow-y: auto; }
     .opts button, .chosen { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; min-height: 52px; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--hair); text-align: left; }
@@ -111,12 +119,16 @@ export class ProgressPage implements OnInit {
   protected readonly picking = signal(false);
   protected readonly query = signal('');
   protected readonly capital = capital;
+  protected readonly decimal = decimal;
   /** The lines whose exercise matches the search; with nothing typed, the one trained last first. */
   protected readonly found = computed(() => {
     const lines = this.lines();
     if (!this.query().trim()) return lines;
     return findExercises([...new Set(lines.map((l) => l.exercise))], this.query()).flatMap((e) => lines.filter((l) => l.exercise === e));
   });
+  protected readonly weeks = computed(() => weeklyVolume(this.sets(), this.startOf(), new Date()));
+  private readonly startOf = computed(() => new Map(this.sessions().filter((s) => s.startTime).map((s) => [s.id, s.startTime] as [number, string])));
+  protected readonly byStrength = computed(() => { const l = this.current(); return !!l && measureOf(l.points, l.unit) === 'strength'; });
   private readonly injector = inject(Injector);
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly changeButton = viewChild<ElementRef<HTMLButtonElement>>('change');
@@ -124,14 +136,10 @@ export class ProgressPage implements OnInit {
   protected readonly lineChange = computed(() => {
     const pts = this.current()?.points ?? [];
     if (pts.length < 2) return t('Log it again to see a line.');
-    const line = this.current();
-    if (line && drawsSeconds(pts, line.unit)) {
-      const secs = pts[pts.length - 1].reps - pts[0].reps;
-      return secs === 0 ? t('Same time in {n} sessions', { n: pts.length }) : t('{change} in {n} sessions', { change: `${secs > 0 ? '+' : '−'}${Math.abs(secs)} s`, n: pts.length });
-    }
-    const kg = Math.round((pts[pts.length - 1].weight - pts[0].weight) * 100) / 100;
-    if (kg === 0) return t('Same weight in {n} sessions', { n: pts.length });
-    return t('{change} in {n} sessions', { change: `${kg > 0 ? '+' : '−'}${Math.abs(kg)} kg`, n: pts.length });
+    const measure = measureOf(pts, this.current()!.unit);
+    const diff = Math.round((valueOf(pts[pts.length - 1], measure) - valueOf(pts[0], measure)) * 10) / 10;
+    return diff === 0 ? t('The same in {n} sessions', { n: pts.length })
+      : t('{change} in {n} sessions', { change: `${diff > 0 ? '+' : '−'}${valueText(Math.abs(diff), measure)}`, n: pts.length });
   });
 
 
@@ -200,7 +208,7 @@ export class ProgressPage implements OnInit {
   private buildRecords(exercises: Exercise[]) {
     const byExercise = new Map<number, ExerciseSet[]>();
     for (const set of this.sets()) {
-      if (set.unit === 'seconds') continue; // no 1RM comes from a hold
+      if (set.unit === 'seconds' || !effective(set)) continue; // no 1RM comes from a hold or a warm-up
       const list = byExercise.get(set.exerciseId) ?? [];
       list.push(set);
       byExercise.set(set.exerciseId, list);
@@ -228,7 +236,7 @@ export class ProgressPage implements OnInit {
         rows.push({
           key,
           name,
-          weight: setText(best.weight, best.repetitions),
+          weight: setText(best.weight, best.repetitions, best.unit, best.weightUnit),
           oneRm: Math.round(best1RM * 10) / 10,
           date: date && !isNaN(date.getTime())
             ? date.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
@@ -240,7 +248,7 @@ export class ProgressPage implements OnInit {
   }
 
   private buildLines(exercises: Exercise[]) {
-    const startOf = new Map(this.sessions().filter((s) => s.startTime).map((s) => [s.id, s.startTime] as [number, string]));
+    const startOf = this.startOf();
     const byId = new Map(exercises.map((e) => [e.id, e]));
     this.allLines.set(bestPerSession(this.sets(), startOf, Infinity));
     const lines: NamedLine[] = [];

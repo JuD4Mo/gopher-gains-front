@@ -10,6 +10,7 @@ import type { Exercise } from '../../models/exercise.model';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { EmptyComponent, ErrorComponent, FindComponent, LoadingComponent, PageHeadComponent, TabsComponent } from '../../shared/components/ui';
 import { apiMessage, capital, pad } from '../../shared/format';
+import { weightText } from '../../shared/unit';
 import { TPipe, plural } from '../../core/i18n/i18n';
 
 @Component({
@@ -38,7 +39,7 @@ import { TPipe, plural } from '../../core/i18n/i18n';
               <span class="ttl name">{{ ex.name }}</span>
               <span class="sub">{{ capital(ex.muscleGroup) }}@if (ex.ownerId != null) { · {{ 'Your own' | t }} }</span>
               <span class="dots"></span>
-              <span class="val">{{ lastWeight()[ex.id] !== undefined ? lastWeight()[ex.id] + ' kg' : ('Not logged' | t) }}</span>
+              <span class="val">{{ lastWeight()[ex.id] !== undefined ? lastWeight()[ex.id] : ('Not logged' | t) }}</span>
             </a>
           }
         </div>
@@ -59,7 +60,7 @@ export class ExerciseListPage implements OnInit {
   /** "Yours" is not a muscle: it shows only the exercises the person made. */
   protected readonly muscles = ['All', 'Chest', 'Back', 'Legs', 'Arms', 'Delts', 'Abs', ...(this.auth.isAdmin() ? [] : ['Yours'])];
   protected readonly exercises = signal<Exercise[]>([]);
-  protected readonly lastWeight = signal<Record<number, number>>({});
+  protected readonly lastWeight = signal<Record<number, string>>({});
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly pagination = signal<PaginationMeta>({ page: 1, perPage: 10, pageCount: 0, totalCount: 0 });
@@ -97,7 +98,7 @@ export class ExerciseListPage implements OnInit {
         .pipe(takeUntilDestroyed(this.destroyRef), catchError(() => of(null)))
         .subscribe((res) => {
           const set = res?.data?.[0];
-          if (set) this.lastWeight.update((m) => ({ ...m, [ex.id]: set.weight }));
+          if (set) this.lastWeight.update((m) => ({ ...m, [ex.id]: weightText(set.weight, set.weightUnit) }));
         });
     }
   }

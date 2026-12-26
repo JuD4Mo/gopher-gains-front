@@ -1,8 +1,8 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
 import { locale } from '../../core/i18n/i18n';
 import type { SetUnit } from '../../models/exercise-set.model';
-import { drawsSeconds, type ProgressPoint } from '../progress';
-import { amount, setText } from '../unit';
+import { effortText, measureOf, valueOf, valueText, type ProgressPoint } from '../progress';
+import { amount, decimal, fromKg, setText } from '../unit';
 
 /**
  * The best set of each session as points joined by a line. The line is SVG
@@ -13,7 +13,7 @@ import { amount, setText } from '../unit';
   selector: 'app-line-chart',
   template: `
     @if (shown(); as p) {
-      <p class="chosen"><b class="num">@if (unit() === 'reps' || p.weight) { {{ p.weight }}<small>kg</small> ×&ngsp;}{{ amount(p.reps, unit()) }}</b><span class="note">{{ day(p.date) }}</span></p>
+      <p class="chosen"><b class="num">@if (unit() === 'reps' || p.weight) { {{ decimal(fromKg(p.weight, p.weightUnit)) }}<small>{{ p.weightUnit ?? 'kg' }}</small> ×&ngsp;}{{ amount(p.reps, unit()) }}</b><span class="note">{{ effort(p) }}</span><span class="note">{{ day(p.date) }}</span></p>
     }
     <div class="plot">
       @for (g of guides(); track g.y) {
@@ -36,7 +36,7 @@ import { amount, setText } from '../unit';
   `,
   styles: `
     :host { display: block; }
-    .chosen { display: flex; align-items: baseline; gap: 12px; margin: 0 0 10px; min-height: 1em; }
+    .chosen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin: 0 0 10px; min-height: 1em; }
     .chosen .num { font-size: clamp(34px, 4vw, 56px); }
     .chosen .num small { font-size: .4em; font-weight: 600; padding: 0 .15em; }
     /* The left margin holds the weight labels, so they never sit on a point. */
@@ -59,9 +59,12 @@ export class LineChartComponent {
   readonly points = input.required<ProgressPoint[]>();
   readonly unit = input<SetUnit>('reps');
   protected readonly amount = amount;
-  /** What the height of a point stands for: its weight, or its seconds. */
-  private readonly seconds = computed(() => drawsSeconds(this.points(), this.unit()));
-  private value(p: ProgressPoint): number { return this.seconds() ? p.reps : p.weight; }
+  protected readonly decimal = decimal;
+  protected readonly fromKg = fromKg;
+  protected effort(p: ProgressPoint): string { return effortText(p.rir, p.effortScale); }
+  /** What the height of a point stands for. */
+  private readonly measure = computed(() => measureOf(this.points(), this.unit()));
+  private value(p: ProgressPoint): number { return valueOf(p, this.measure()); }
   /** The point whose numbers show above the chart; the last one until another is picked. */
   protected readonly selected = linkedSignal(() => this.points().length - 1);
   protected readonly shown = computed(() => this.points()[this.selected()] ?? null);
@@ -88,7 +91,7 @@ export class LineChartComponent {
     if (!this.points().length) return [];
     const { lo, hi, min, max } = this.range();
     const y = (w: number) => 100 - ((w - lo) / (hi - lo)) * 100;
-    return (min === max ? [max] : [max, min]).map((w) => ({ y: y(w), label: this.seconds() ? `${w} s` : `${w} kg` }));
+    return (min === max ? [max] : [max, min]).map((w) => ({ y: y(w), label: valueText(w, this.measure()) }));
   });
 
   protected day(iso: string): string {
@@ -96,5 +99,5 @@ export class LineChartComponent {
     return isNaN(d.getTime()) ? '—' : d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   }
 
-  protected label(p: ProgressPoint): string { return `${setText(p.weight, p.reps, this.unit())}, ${this.day(p.date)}`; }
+  protected label(p: ProgressPoint): string { return `${setText(p.weight, p.reps, this.unit(), p.weightUnit)} ${this.effort(p)}, ${this.day(p.date)}`; }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseSet, Side } from '../models/exercise-set.model';
-import { bestPerSession, compareSet, drawsSeconds, goingUp, markText, type ProgressLine } from './progress';
+import { bestPerSession, compareSet, goingUp, markText, measureOf, strength, valueOf, type ProgressLine } from './progress';
 
 let next = 1;
 const set = (step: number, weight: number, reps: number, side: Side | null = null, session = 1, exerciseId = 1): ExerciseSet => ({
@@ -9,10 +9,17 @@ const set = (step: number, weight: number, reps: number, side: Side | null = nul
 });
 
 describe('bestPerSession', () => {
-  it('picks the heaviest set, then the one with most reps', () => {
-    const [line] = bestPerSession([set(1, 60, 8), set(2, 62.5, 5), set(3, 62.5, 6)], new Map());
+  it('picks the strongest set: weight, reps and effort together', () => {
+    const [line] = bestPerSession([set(1, 60, 8), set(2, 62.5, 5), set(3, 62.5, 8)], new Map());
     expect(line.points).toHaveLength(1);
-    expect(line.points[0]).toMatchObject({ sessionId: 1, weight: 62.5, reps: 6 });
+    expect(line.points[0]).toMatchObject({ sessionId: 1, weight: 62.5, reps: 8, rir: 2 });
+    const easier = { ...set(4, 62.5, 8), rir: 4 };
+    expect(bestPerSession([set(3, 62.5, 8), easier], new Map())[0].points[0].rir).toBe(4);
+  });
+
+  it('leaves out warm-ups, also as the only sets of a session', () => {
+    expect(bestPerSession([{ ...set(1, 100, 8), warmup: true }, set(2, 60, 8)], new Map())[0].points[0].weight).toBe(60);
+    expect(bestPerSession([{ ...set(1, 100, 8), warmup: true }], new Map())).toEqual([]);
   });
 
   it('keeps the last 8 sessions, oldest first, dated by the session start', () => {
@@ -35,44 +42,47 @@ describe('bestPerSession', () => {
 });
 
 describe('compareSet', () => {
-  const last = [set(1, 60, 8, null, 1), set(2, 60, 8, null, 1)];
-  const today = (w: number, r: number, step = 1, side: Side | null = null) => compareSet(set(step, w, r, side, 2), last);
+  const at = (w: number, r: number, rir = 2, more: Partial<ExerciseSet> = {}) => ({ ...set(1, w, r, null, 2), rir, ...more });
+  const against = (last: ExerciseSet, today: ExerciseSet) => compareSet(today, [today], [last]);
+  const text = (last: ExerciseSet, today: ExerciseSet) => { const m = against(last, today)!; return `${m.dir} ${markText(m)}`; };
 
-  it('is up with more weight and the same reps or more', () => {
-    expect(today(62.5, 8)).toEqual({ dir: 'up', kg: 2.5, reps: 0 });
-    expect(today(62.5, 9)).toEqual({ dir: 'up', kg: 2.5, reps: 1 });
+  it('is up when something got better and nothing worse', () => {
+    expect(text(at(60, 8), at(62.5, 8))).toBe('up +2.5 kg');
+    expect(text(at(60, 8), at(60, 9))).toBe('up +1 rep');
+    expect(text(at(150, 11, 5), at(160, 12, 5))).toBe('up +10 kg · +1 rep');
   });
-  it('is up with the same weight and more reps', () => expect(today(60, 9)).toEqual({ dir: 'up', kg: 0, reps: 1 }));
-  it('is the same with the same numbers', () => expect(today(60, 8)).toEqual({ dir: 'same', kg: 0, reps: 0 }));
-  it('is down otherwise', () => {
-    expect(today(60, 7)?.dir).toBe('down');
-    expect(today(62.5, 6)?.dir).toBe('down');
-    expect(today(57.5, 10)?.dir).toBe('down');
+  it('counts less effort as progress, in the scale of the set', () => {
+    expect(text(at(150, 10, 5), at(150, 10, 6, { effortScale: 'rpe' }))).toBe('up RPE −1');
+    expect(text(at(150, 10, 1), at(150, 10, 2.5))).toBe('up RIR +1.5');
+    expect(text(at(150, 10, 2), at(150, 10, 1))).toBe('down RIR −1');
   });
-  it('rounds the weight change', () => expect(today(61.25, 8)?.kg).toBe(1.25));
-  it('has no mark when last time had no such set', () => {
-    expect(today(60, 8, 3)).toBeNull();
-    expect(today(60, 8, 1, 'left')).toBeNull();
+  it('is down when something got worse and nothing better', () => {
+    expect(text(at(60, 8), at(60, 7))).toBe('down −1 rep');
+    expect(text(at(60, 8), at(57.5, 7))).toBe('down −2.5 kg · −1 rep');
+  });
+  it('lets the strength decide when it is mixed, and shows it all', () => {
+    expect(text(at(140, 11, 1), at(170, 5, 1))).toBe('up +30 kg · −6 reps');
+    expect(text(at(60, 12, 1), at(62.5, 6, 1))).toBe('down +2.5 kg · −6 reps');
+    expect(text(at(100, 10, 1), at(100, 11, 0))).toBe('same +1 rep · RIR −1');
+  });
+  it('without weight, goes by the reps it could reach', () => {
+    expect(text(at(0, 10, 2), at(0, 13, 0))).toBe('up +3 reps · RIR −2');
+    expect(text(at(0, 10, 2), at(0, 11, 0))).toBe('down +1 rep · RIR −2');
+  });
+  it('is the same with the same numbers', () => expect(text(at(60, 8), at(60, 8))).toBe('same ='));
+  it('writes pounds as pounds and ignores the rounding between units', () => {
+    expect(text(at(54.43, 8, 2, { weightUnit: 'lb' }), at(56.7, 8, 2, { weightUnit: 'lb' }))).toBe('up +5 lb');
+    expect(text(at(54.43, 8, 2, { weightUnit: 'lb' }), at(54.4, 8))).toBe('same =');
+  });
+  it('matches the effective sets by their place, not counting warm-ups', () => {
+    const last = [set(1, 100, 8), set(2, 95, 8)];
+    const today = [{ ...set(1, 40, 10, null, 2), warmup: true }, set(2, 102.5, 8, null, 2), set(3, 95, 8, null, 2), set(4, 95, 8, null, 2)];
+    expect(today.map((s) => compareSet(s, today, last)?.kg ?? null)).toEqual([null, 2.5, 0, null]);
   });
   it('compares by side', () => {
-    const bySide = [set(1, 10, 8, 'left', 1), set(1, 12, 8, 'right', 1)];
-    expect(compareSet(set(1, 12, 8, 'left', 2), bySide)?.dir).toBe('up');
-    expect(compareSet(set(1, 12, 8, 'right', 2), bySide)?.dir).toBe('same');
-  });
-});
-
-describe('markText', () => {
-  it('names the weight when it went up, else the reps', () => {
-    expect(markText({ dir: 'up', kg: 2.5, reps: 0 })).toBe('+2.5 kg');
-    expect(markText({ dir: 'up', kg: 1.25, reps: 3 })).toBe('+1.25 kg');
-    expect(markText({ dir: 'up', kg: 0, reps: 1 })).toBe('+1 rep');
-    expect(markText({ dir: 'up', kg: 0, reps: 2 })).toBe('+2 reps');
-  });
-  it('is = when nothing changed', () => expect(markText({ dir: 'same', kg: 0, reps: 0 })).toBe('='));
-  it('names the weight first when it went down, else the reps', () => {
-    expect(markText({ dir: 'down', kg: 0, reps: -1 })).toBe('−1 rep');
-    expect(markText({ dir: 'down', kg: -2.5, reps: 2 })).toBe('−2.5 kg');
-    expect(markText({ dir: 'down', kg: 2.5, reps: -2 })).toBe('−2 reps');
+    const last = [set(1, 10, 8, 'left', 1), set(1, 12, 8, 'right', 1)];
+    const today = [set(1, 12, 8, 'left', 2), set(1, 12, 8, 'right', 2), set(1, 12, 8, null, 2)];
+    expect(today.map((s) => compareSet(s, today, last)?.dir ?? null)).toEqual(['up', 'same', null]);
   });
 });
 
@@ -80,7 +90,7 @@ describe('goingUp', () => {
   const now = Date.parse('2026-12-22T12:00:00Z');
   const line = (key: string, ...pts: [string, number, number][]): ProgressLine => ({
     key, exerciseId: 1, side: null, unit: 'reps',
-    points: pts.map(([date, weight, reps], i) => ({ sessionId: i + 1, date: `${date}T18:00:00Z`, weight, reps })),
+    points: pts.map(([date, weight, reps], i) => ({ sessionId: i + 1, date: `${date}T18:00:00Z`, weight, reps, rir: 2 })),
   });
 
   it('compares the last point with the last one from before the 4 weeks', () => {
@@ -88,7 +98,7 @@ describe('goingUp', () => {
       line('a', ['2026-11-01', 50, 8], ['2026-11-20', 55, 8], ['2026-12-20', 57.5, 8]), // up against 55
       line('b', ['2026-11-20', 80, 8], ['2026-12-18', 80, 8]),                         // same: not up
       line('c', ['2026-11-20', 60, 8], ['2026-12-18', 60, 9]),                         // more reps: up
-      line('d', ['2026-11-20', 60, 8], ['2026-12-18', 57.5, 10]),                      // lighter: not up
+      line('d', ['2026-11-20', 60, 8], ['2026-12-18', 57.5, 8]),                       // lighter: not up
     ];
     expect(goingUp(lines, now)).toEqual({ up: 2, total: 4 });
   });
@@ -110,14 +120,23 @@ describe('sets in seconds', () => {
     expect(lines.map((l) => [l.key, l.unit, l.points[0].reps])).toEqual(expect.arrayContaining([['1:', 'reps', 8], ['1::s', 'seconds', 50]]));
   });
   it('compare with seconds, never with reps', () => {
-    expect(markText(compareSet(hold(1, 0, 50, 2), [hold(1, 0, 45)])!)).toBe('+5 s');
-    expect(markText(compareSet(hold(1, 0, 40, 2), [hold(1, 0, 45)])!)).toBe('−5 s');
-    expect(compareSet(hold(1, 0, 50, 2), [set(1, 0, 8)])).toBeNull();
+    expect(markText(compareSet(hold(1, 0, 50, 2), [hold(1, 0, 50, 2)], [hold(1, 0, 45)])!)).toBe('+5 s');
+    expect(markText(compareSet(hold(1, 0, 40, 2), [hold(1, 0, 40, 2)], [hold(1, 0, 45)])!)).toBe('−5 s');
+    expect(compareSet(hold(1, 0, 50, 2), [hold(1, 0, 50, 2)], [set(1, 0, 8)])).toBeNull();
   });
   it('draw seconds unless the weight changes', () => {
-    const at = (weight: number) => ({ sessionId: 1, date: '', weight, reps: 45 });
-    expect(drawsSeconds([at(0), at(0)], 'seconds')).toBe(true);
-    expect(drawsSeconds([at(0), at(5)], 'seconds')).toBe(false);
-    expect(drawsSeconds([at(0), at(0)], 'reps')).toBe(false);
+    const at = (weight: number) => ({ sessionId: 1, date: '', weight, reps: 45, rir: 2 });
+    expect(measureOf([at(0), at(0)], 'seconds')).toBe('seconds');
+    expect(measureOf([at(0), at(5)], 'seconds')).toBe('weight');
+  });
+});
+
+describe('measure', () => {
+  const p = (weight: number, reps: number, rir: number) => ({ sessionId: 1, date: '', weight, reps, rir });
+  it('is the strength, or the reps when there is never weight', () => {
+    expect(measureOf([p(0, 10, 2), p(5, 8, 2)], 'reps')).toBe('strength');
+    expect(measureOf([p(0, 10, 2)], 'reps')).toBe('reps');
+    expect(valueOf(p(0, 10, 2), 'reps')).toBe(12);
+    expect(strength(p(150, 10, 5))).toBe(225);
   });
 });

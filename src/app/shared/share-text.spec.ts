@@ -21,6 +21,11 @@ describe('sessionText', () => {
     expect(text).not.toContain('Row');
   });
 
+  it('names warm-ups apart and keeps pounds', () => {
+    const text = sessionText('Today', [{ name: 'Row', sets: [set(1, 20, 10, { warmup: true }), set(2, 54.43, 8, { weightUnit: 'lb' })] }]);
+    expect(text).toBe('Today\n\nRow:\nSet W1: 20 kg x 10 reps RIR 2\nSet 1: 120 lb x 8 reps RIR 2');
+  });
+
   it('writes holds in seconds', () => {
     const text = sessionText('Today', [{ name: 'Plank', sets: [set(1, 0, 45, { unit: 'seconds' }), set(2, 10, 30, { unit: 'seconds' })] }]);
     expect(text).toBe('Today\n\nPlank:\nSet 1: 45 s RIR 2\nSet 2: 10 kg x 30 s RIR 2');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amount, catalogTimed, setText, volume } from './unit';
+import { amount, catalogTimed, fromKg, parseDecimal, setText, toKg, weightText } from './unit';
 
 describe('catalogTimed', () => {
   it('marks holds by the English name', () => {
@@ -22,10 +22,29 @@ describe('texts', () => {
     expect(setText(10, 45, 'seconds')).toBe('10 kg × 45 s');
     expect(setText(0, 12)).toBe('0 kg × 12');
   });
+  it('writes a set in the unit it was logged in', () => expect(setText(54.43, 8, 'reps', 'lb')).toBe('120 lb × 8'));
 });
 
-describe('volume', () => {
-  it('leaves out seconds', () => {
-    expect(volume([{ weight: 10, repetitions: 8 }, { weight: 10, repetitions: 60, unit: 'seconds' }])).toBe(80);
+describe('pounds', () => {
+  it('are kept as kilos', () => expect(toKg(120, 'lb')).toBe(54.43));
+  it('come back as they were written', () => {
+    for (let quarter = 0; quarter <= 4000; quarter++) expect(fromKg(toKg(quarter / 4, 'lb'), 'lb')).toBe(quarter / 4);
+  });
+  it('leave kilos alone', () => {
+    expect(toKg(61.25)).toBe(61.25);
+    expect(weightText(61.25)).toBe('61.25 kg');
+  });
+});
+
+describe('parseDecimal', () => {
+  it('takes a comma or a point', () => {
+    expect(parseDecimal('62,5')).toBe(62.5);
+    expect(parseDecimal('62.5')).toBe(62.5);
+    expect(parseDecimal('62,')).toBe(62);
+    expect(parseDecimal(',5')).toBe(0.5);
+  });
+  it('tells empty from wrong', () => {
+    expect(parseDecimal(' ')).toBeNull();
+    for (const s of ['abc', '1.2.3', '-5', ',', '1e3']) expect(parseDecimal(s)).toBeNaN();
   });
 });

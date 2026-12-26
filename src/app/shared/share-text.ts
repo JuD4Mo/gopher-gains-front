@@ -1,13 +1,11 @@
-import { convert, scaleOf } from '../core/services/effort.service';
 import { t } from '../core/i18n/i18n';
 import type { ExerciseSet } from '../models/exercise-set.model';
 import { bySetThenSide } from './sides';
-import { amount } from './unit';
+import { effortText } from './progress';
+import { setNumber } from './sets';
+import { amount, weightText } from './unit';
 
 export interface ShareBlock { name: string; note?: string; sets: ExerciseSet[]; }
-
-/** "12.5", not "12.50"; a comma in Spanish is not needed for a chat message. */
-const num = (n: number) => String(Math.round(n * 100) / 100);
 
 /**
  * A session as a message to send: a heading, then each exercise with what was
@@ -23,10 +21,10 @@ export function sessionText(heading: string, blocks: ShareBlock[]): string {
     const lines = [`${b.name}:`];
     if (b.note?.trim()) lines.push(b.note.trim());
     for (const s of [...b.sets].sort(bySetThenSide)) {
-      const set = s.side ? `${s.stepNumber} ${t(s.side === 'left' ? 'Left' : 'Right')}` : String(s.stepNumber);
-      const scale = scaleOf(s.effortScale);
-      const effort = s.toFailure ? t('to failure') : `${scale} ${num(convert(scale, s.rir))}`;
-      const kg = `${num(s.weight)} kg x `;
+      const n = setNumber(s.stepNumber, !!s.warmup, b.sets);
+      const set = s.side ? `${n} ${t(s.side === 'left' ? 'Left' : 'Right')}` : n;
+      const effort = s.toFailure ? t('to failure') : effortText(s.rir, s.effortScale);
+      const kg = `${weightText(s.weight, s.weightUnit)} x `;
       const what = s.unit === 'seconds' ? `${s.weight ? kg : ''}${amount(s.repetitions, s.unit)}` : `${kg}${s.repetitions} reps`;
       lines.push(`${t('Set {n}', { n: set })}: ${what} ${effort}`);
     }

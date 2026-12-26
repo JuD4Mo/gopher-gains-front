@@ -40,7 +40,7 @@ export class LocalStore {
   }
 
   private set(s: LocalSet, sessionId: number): ExerciseSet {
-    return { id: s.id ?? s.localId!, wsessionId: sessionId, exerciseId: s.exerciseId, stepNumber: s.stepNumber, weight: s.weight, repetitions: s.repetitions, rir: s.rir, toFailure: s.toFailure, effortScale: s.effortScale, side: s.side ?? null, unit: s.unit ?? 'reps', createdAt: s.createdAt, clientId: s.clientId, updatedAt: s.updatedAt };
+    return { id: s.id ?? s.localId!, wsessionId: sessionId, exerciseId: s.exerciseId, stepNumber: s.stepNumber, weight: s.weight, repetitions: s.repetitions, rir: s.rir, toFailure: s.toFailure, effortScale: s.effortScale, side: s.side ?? null, unit: s.unit ?? 'reps', warmup: !!s.warmup, weightUnit: s.weightUnit ?? 'kg', createdAt: s.createdAt, clientId: s.clientId, updatedAt: s.updatedAt };
   }
 
   /** By the API's id or by the local one that stood for it. */
@@ -138,7 +138,7 @@ export class LocalStore {
       clientId: crypto.randomUUID(), id: null, localId: newLocalId(), sessionClientId: s.clientId,
       exerciseId: dto.exerciseId, stepNumber: dto.stepNumber, weight: dto.weight, repetitions: dto.repetitions,
       // Same as the API: failure is RIR 0, and RIR 3 when none was given.
-      rir: dto.toFailure ? 0 : dto.rir ?? 3, toFailure: !!dto.toFailure, effortScale: dto.effortScale ?? 'rir', side: dto.side ?? null, unit: dto.unit ?? 'reps',
+      rir: dto.toFailure ? 0 : dto.rir ?? 3, toFailure: !!dto.toFailure, effortScale: dto.effortScale ?? 'rir', side: dto.side ?? null, unit: dto.unit ?? 'reps', warmup: !!dto.warmup, weightUnit: dto.weightUnit ?? 'kg',
       createdAt: now, updatedAt: now, dirty: 1, rev: 1,
     };
     await db.sets.add(row);
@@ -154,6 +154,8 @@ export class LocalStore {
     if (s.status === 'finished') throw locked();
     const next: LocalSet = { ...x, updatedAt: new Date().toISOString(), dirty: 1, rev: x.rev + 1 };
     if (dto.weight !== undefined) next.weight = dto.weight;
+    if (dto.weightUnit !== undefined) next.weightUnit = dto.weightUnit;
+    if (dto.warmup !== undefined) next.warmup = dto.warmup;
     if (dto.repetitions !== undefined) next.repetitions = dto.repetitions;
     if (dto.stepNumber !== undefined) next.stepNumber = dto.stepNumber;
     if (dto.effortScale !== undefined) next.effortScale = dto.effortScale;

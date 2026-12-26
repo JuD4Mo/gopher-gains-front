@@ -11,7 +11,7 @@ import type { Routine } from '../../models/routine.model';
 import type { WorkoutSession } from '../../models/session.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent, PlateComponent } from '../../shared/components/ui';
 import { dayNum, minutesOf, monthYear, number } from '../../shared/format';
-import { volume } from '../../shared/unit';
+import { volume } from '../../shared/sets';
 import { TPipe, locale, plural } from '../../core/i18n/i18n';
 
 @Component({

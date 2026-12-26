@@ -148,6 +148,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   .mast .sync-small + .burger { margin-left: 0; }
   .burger { display: block; margin-left: auto; font-weight: 800; min-width: 60px; min-height: 44px; text-align: right; }
   .dock { position: fixed; inset: auto 0 0 0; z-index: 45; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); background: var(--ground); border-top: 2px solid var(--ink); padding-bottom: env(safe-area-inset-bottom); }
+  /* The keyboard is open: its room is for what is being written. */
+  .typing .dock { display: none; }
   .dock a { display: grid; place-items: center; min-height: 58px; padding: 0 2px; font-size: clamp(11px, 3.2vw, 13px); font-weight: 600; white-space: nowrap; }
   .dock a.on { box-shadow: inset 0 6px 0 var(--ink); }
   .dock a.mid { background: #304B37; color: #F0EFE7; font-weight: 800; font-stretch: 112%; font-size: clamp(13px, 3.8vw, 15px); }

@@ -115,12 +115,12 @@ export class GuestStore {
     return this.exercise(id);
   }
 
-  /** Same as the API: the best set of the 4 weeks before the last time, averaging Epley and Brzycki. A side keeps only that side's sets. Sets in seconds do not count. */
+  /** Same as the API: the best set of the 4 weeks before the last time, averaging Epley and Brzycki. A side keeps only that side's sets. Sets in seconds and warm-ups do not count. */
   async oneRepMax(exerciseId: number, side?: Side): Promise<ApiResponse<OneRepMax>> {
     const db = await this.sync.local();
     const sessions = new Map((await db.sessions.toArray()).map((s) => [s.clientId, s.startTime]));
     const valid = (await db.sets.where('exerciseId').equals(exerciseId).toArray())
-      .filter((x) => sessions.has(x.sessionClientId) && (!side || x.side === side) && x.unit !== 'seconds' && x.repetitions >= 1 && x.repetitions <= 12 && x.weight > 0)
+      .filter((x) => sessions.has(x.sessionClientId) && (!side || x.side === side) && x.unit !== 'seconds' && !x.warmup && x.repetitions >= 1 && x.repetitions <= 12 && x.weight > 0)
       .map((x) => ({
         weight: x.weight, repetitions: x.repetitions, date: sessions.get(x.sessionClientId)!,
         oneRm: (x.weight * (1 + x.repetitions / 30) + x.weight / (1.0278 - 0.0278 * x.repetitions)) / 2,

@@ -1,0 +1,63 @@
+import type { ExerciseSet, Side } from '../models/exercise-set.model';
+import { t } from '../core/i18n/i18n';
+
+type Numbered = Pick<ExerciseSet, 'stepNumber' | 'warmup'>;
+
+/** Only the warm-up mark leaves a set out; its RIR does not. */
+export const effective = (s: { warmup?: boolean }): boolean => !s.warmup;
+
+/** The place of a step among the sets of its kind, warm-up or effective, of one exercise in one session. Both sides of a set share it. */
+export function ordinal(step: number, warmup: boolean, sets: Numbered[]): number {
+  const before = new Set(sets.filter((s) => !!s.warmup === warmup && s.stepNumber < step).map((s) => s.stepNumber));
+  return before.size + 1;
+}
+
+/** "2" for the second effective set, "W1" for the first warm-up. */
+export function setNumber(step: number, warmup: boolean, sets: Numbered[]): string {
+  const n = ordinal(step, warmup, sets);
+  return warmup ? t('W{n}', { n }) : String(n);
+}
+
+/** Effective sets. Left and right of the same set are one. */
+export function countSets(sets: ExerciseSet[], warmup = false): number {
+  return new Set(sets.filter((s) => !!s.warmup === warmup).map((s) => `${s.wsessionId}:${s.exerciseId}:${s.stepNumber}`)).size;
+}
+
+/** Tonnage: weight times reps of the effective sets, in kilos, both sides added. Holding a weight moves none. */
+export function volume(sets: Pick<ExerciseSet, 'weight' | 'repetitions' | 'unit' | 'warmup'>[]): number {
+  return sets.reduce((sum, s) => (s.unit === 'seconds' || !effective(s) ? sum : sum + s.weight * s.repetitions), 0);
+}
+
+/** One row of a past session: a set, with its left and right when it was logged by side. */
+export interface SetRow { label: string; warmup: boolean; both: ExerciseSet | null; left: ExerciseSet | null; right: ExerciseSet | null; }
+
+export function setRows(sets: ExerciseSet[]): SetRow[] {
+  const rows = new Map<string, SetRow>();
+  for (const s of [...sets].sort((a, b) => a.stepNumber - b.stepNumber)) {
+    const warmup = !!s.warmup, key = `${s.stepNumber}:${warmup}`;
+    const row = rows.get(key) ?? { label: setNumber(s.stepNumber, warmup, sets), warmup, both: null, left: null, right: null };
+    row[(s.side as Side | null | undefined) ?? 'both'] = s;
+    rows.set(key, row);
+  }
+  return [...rows.values()];
+}
+
+/** A week of training, from its Monday. */
+export interface Week { start: Date; sets: number; kg: number; }
+
+const monday = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+
+/** The last `count` weeks, oldest first and this one last, also those without training. A set belongs to the week its session started. */
+export function weeklyVolume(sets: ExerciseSet[], startOf: Map<number, string>, now: Date, count = 8): Week[] {
+  const byWeek = new Map<number, ExerciseSet[]>();
+  for (const s of sets) {
+    const at = monday(new Date(startOf.get(s.wsessionId) ?? s.createdAt)).getTime();
+    byWeek.set(at, [...(byWeek.get(at) ?? []), s]);
+  }
+  const last = monday(now);
+  return Array.from({ length: count }, (_, i) => {
+    const start = new Date(last.getFullYear(), last.getMonth(), last.getDate() - 7 * (count - 1 - i));
+    const list = byWeek.get(start.getTime()) ?? [];
+    return { start, sets: countSets(list), kg: volume(list) };
+  });
+}
