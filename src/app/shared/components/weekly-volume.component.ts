@@ -18,12 +18,12 @@ const OTHER = 'Other';
 const title = (m: string): string => m.charAt(0).toUpperCase() + m.slice(1);
 const setWords = (n: number): string => plural(n, '{n} set', '{n} sets');
 const kgWords = (n: number): string => `${number(n)} kg`;
-/** "+2 sets, −300 kg than the week before". */
+/** "+2 sets, −300 kg from the week before". */
 function changeWords(now: Volume, before: Volume | undefined): string {
   if (!before) return t('None the week before');
   const parts = [[now.sets - before.sets, setWords], [Math.round(now.kg) - Math.round(before.kg), kgWords]] as const;
   const change = parts.filter(([n]) => n !== 0).map(([n, words]) => `${n > 0 ? '+' : '−'}${words(Math.abs(n))}`).join(', ');
-  return change ? t('{change} than the week before', { change }) : t('Same as the week before');
+  return change ? t('{change} from the week before', { change }) : t('Same as the week before');
 }
 
 /**
@@ -145,7 +145,7 @@ export class WeeklyVolumeComponent {
       const diff = before ? Math.round(of(w)) - Math.round(of(before)) : 0;
       return {
         title, value: number(of(w)), unit,
-        change: !before ? '' : diff === 0 ? t('Same as the week before') : t('{change} than the week before', { change: `${diff > 0 ? '+' : '−'}${words(Math.abs(diff))}` }),
+        change: !before ? '' : diff === 0 ? t('Same as the week before') : t('{change} from the week before', { change: `${diff > 0 ? '+' : '−'}${words(Math.abs(diff))}` }),
         bars: weeks.map((x) => ({ height: (of(x) / most) * 100, label: `${this.day(x.start)}: ${words(of(x))}` })),
       };
     };

@@ -215,12 +215,12 @@ export class ExerciseFormPage implements OnInit {
   protected readonly open = computed(() => this.isEdit() || this.confirmed() || (this.checked() && this.similar().length === 0));
   private readonly typed = new Subject<string>();
 
-  /** The catalog writes "Target: x. Equipment: y. Also works: z." (in Spanish "Objetivo… Equipo… También trabaja…"). Shown as rows; any other text stays as it is. */
+  /** The catalog writes "Target: x. Equipment: y. Also works: z." (in Spanish "Objetivo… Equipo… También trabaja…"). Shown as rows, without the target: the page already says the muscle, which the person may have changed. Any other text stays as it is. */
   protected readonly facts = computed(() => {
     const labels: Record<string, string> = { target: 'Target', equipment: 'Equipment', 'also works': 'Also works', objetivo: 'Target', equipo: 'Equipment', 'también trabaja': 'Also works' };
     const pattern = /(Target|Equipment|Also works|Objetivo|Equipo|También trabaja):\s*([^.]+)\.?/gi;
     const rows = [...this.description().matchAll(pattern)].map((m) => ({ label: labels[m[1].toLowerCase()], text: m[2].trim() }));
-    return rows.length && this.description().replace(pattern, '').trim() === '' ? rows : null;
+    return rows.length && this.description().replace(pattern, '').trim() === '' ? rows.filter((r) => r.label !== 'Target') : null;
   });
 
   ngOnInit() {

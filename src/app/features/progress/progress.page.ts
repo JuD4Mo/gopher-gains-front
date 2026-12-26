@@ -45,7 +45,7 @@ interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
           <section class="byex">
             <h2 class="shout h2">{{ 'Weekly volume' | t }}</h2>
             <app-weekly-volume [weeks]="weeks()" [exercises]="byId()" />
-            <p class="note">{{ 'Warm-up sets do not count. Left and right are one set, and their kilos add up.' | t }} {{ 'Each exercise counts only for the muscle it works most; you can change it on the exercise\'s page.' | t }}</p>
+            <p class="note rules">{{ 'Warm-up sets do not count. Left and right are one set, and their kilos add up.' | t }} {{ 'Each exercise counts only for the muscle it works most; you can change it on the page of the exercise.' | t }}</p>
           </section>
           @if (current(); as line) {
             <section class="byex" id="by-exercise">
@@ -86,6 +86,7 @@ interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
     .byex { margin-top: 40px; }
     .best { margin-top: 56px; }
     .how { display: block; }
+    .rules { margin-top: 18px; }
     .pickex { max-width: 620px; margin: 14px 0 22px; }
     .opts { max-height: 330px; overflow-y: auto; }
     .opts button, .chosen { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; width: 100%; min-height: 52px; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--hair); text-align: left; }
