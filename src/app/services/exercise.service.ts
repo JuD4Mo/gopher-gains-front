@@ -4,7 +4,7 @@ import { from } from 'rxjs';
 import { GuestMode } from '../core/offline/guest';
 import { GuestStore } from '../core/offline/guest-store';
 import { environment } from '../../environments/environment';
-import type { ApiResponse } from '../models/api-response.model';
+import type { ApiResponse, Muscle } from '../models/api-response.model';
 import type { Exercise, CreateExerciseDto, UpdateExerciseDto, OneRepMax } from '../models/exercise.model';
 import type { Side } from '../models/exercise-set.model';
 
@@ -55,6 +55,12 @@ export class ExerciseService {
   setTimed(id: number, value: boolean) {
     if (this.guest()) return from(this.store.setPreference(id, 'timed', value));
     return this.http.put<ApiResponse<Exercise>>(`${this.baseUrl}/timed/${id}`, { timed: value });
+  }
+
+  /** The muscle the exercise counts for. Theirs alone on a catalog exercise, like setUnilateral. */
+  setMuscle(id: number, muscle: Muscle) {
+    if (this.guest()) return from(this.store.setPreference(id, 'muscle', muscle));
+    return this.http.put<ApiResponse<Exercise>>(`${this.baseUrl}/muscle/${id}`, { muscle });
   }
 
   /** An admin adds to the catalog; anyone else makes an exercise only they see. */

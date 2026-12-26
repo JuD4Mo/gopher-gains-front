@@ -24,5 +24,7 @@ export interface ValidationError {
 }
 
 export type MuscleGroup = 'chest' | 'back' | 'legs' | 'arms' | 'delts' | 'abs';
+/** The muscle an exercise works most, finer than its group. Weekly volume is counted by it. */
+export type Muscle = 'chest' | 'lats' | 'upper back' | 'traps' | 'lower back' | 'delts' | 'biceps' | 'triceps' | 'forearms' | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'adductors' | 'abs';
 export type SessionStatus = 'in_progress' | 'finished';
 export type RoutineType = 'default' | 'customized';

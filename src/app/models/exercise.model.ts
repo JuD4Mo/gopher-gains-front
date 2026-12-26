@@ -1,4 +1,4 @@
-import type { MuscleGroup } from './api-response.model';
+import type { Muscle, MuscleGroup } from './api-response.model';
 
 export interface Exercise {
   id: number;
@@ -6,6 +6,8 @@ export interface Exercise {
   description: string;
   executionTip: string;
   muscleGroup: MuscleGroup;
+  /** The muscle it works most. The person's own choice, like unilateral. Missing on their own exercises from before there were muscles. */
+  muscle?: Muscle | null;
   /** The member who made it for themselves; null for the shared catalog. */
   ownerId?: number | null;
   /** The English name of a translated catalog exercise, so it is found by either. */
@@ -31,6 +33,7 @@ export interface CreateExerciseDto {
   description: string;
   executionTip: string;
   muscleGroup: MuscleGroup;
+  muscle?: Muscle;
   unilateral?: boolean;
   timed?: boolean;
 }
@@ -40,6 +43,7 @@ export interface UpdateExerciseDto {
   description?: string;
   executionTip?: string;
   muscleGroup?: MuscleGroup;
+  muscle?: Muscle;
   unilateral?: boolean;
   timed?: boolean;
 }

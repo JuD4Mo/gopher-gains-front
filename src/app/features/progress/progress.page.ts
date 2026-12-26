@@ -11,6 +11,7 @@ import type { WorkoutSession } from '../../models/session.model';
 import type { ExerciseSet } from '../../models/exercise-set.model';
 import { EmptyComponent, ErrorComponent, FigureComponent, LoadingComponent, PageHeadComponent } from '../../shared/components/ui';
 import { capital, findExercises } from '../../shared/format';
+import { muscleOf } from '../../shared/muscles';
 import { oneRm } from '../../shared/sides';
 import { decimal, setText } from '../../shared/unit';
 import { effective, weeklyVolume } from '../../shared/sets';
@@ -43,8 +44,8 @@ interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
         } @else {
           <section class="byex">
             <h2 class="shout h2">{{ 'Weekly volume' | t }}</h2>
-            <app-weekly-volume [weeks]="weeks()" />
-            <p class="note">{{ 'Warm-up sets do not count. Left and right are one set, and their kilos add up.' | t }}</p>
+            <app-weekly-volume [weeks]="weeks()" [exercises]="byId()" />
+            <p class="note">{{ 'Warm-up sets do not count. Left and right are one set, and their kilos add up.' | t }} {{ 'Each exercise counts only for the muscle it works most; you can change it on the exercise\'s page.' | t }}</p>
           </section>
           @if (current(); as line) {
             <section class="byex" id="by-exercise">
@@ -53,13 +54,13 @@ interface NamedLine extends ProgressLine { name: string; exercise: Exercise; }
                 @if (picking()) {
                   <label class="fld"><span>{{ 'Exercise' | t }}</span><input #search class="in" type="search" [placeholder]="'Search by name or muscle' | t" autocomplete="off" [(ngModel)]="query" name="query" (keydown.escape)="close()" /></label>
                   <div class="opts">
-                    @for (l of found(); track l.key) { <button type="button" [attr.aria-current]="l.key === line.key ? 'true' : null" (click)="pick(l.key)"><span class="name">{{ l.name }}</span><span class="muscle">{{ capital(l.exercise.muscleGroup) }}</span></button> }
+                    @for (l of found(); track l.key) { <button type="button" [attr.aria-current]="l.key === line.key ? 'true' : null" (click)="pick(l.key)"><span class="name">{{ l.name }}</span><span class="muscle">{{ capital(muscleOf(l.exercise)) }}</span></button> }
                     @empty { <p class="note">{{ 'Try another name.' | t }}</p> }
                   </div>
                   <button type="button" class="link" (click)="close()">{{ 'Cancel' | t }}</button>
                 } @else {
                   <div class="fld"><span>{{ 'Exercise' | t }}</span></div>
-                  <div class="chosen"><span class="name">{{ line.name }}</span><span class="muscle">{{ capital(line.exercise.muscleGroup) }}</span>@if (lines().length > 1) { <button #change type="button" class="link" (click)="open()">{{ 'Change' | t }}</button> }</div>
+                  <div class="chosen"><span class="name">{{ line.name }}</span><span class="muscle">{{ capital(muscleOf(line.exercise)) }}</span>@if (lines().length > 1) { <button #change type="button" class="link" (click)="open()">{{ 'Change' | t }}</button> }</div>
                 }
               </div>
               <app-line-chart [points]="line.points" [unit]="line.unit" />
@@ -119,6 +120,7 @@ export class ProgressPage implements OnInit {
   protected readonly picking = signal(false);
   protected readonly query = signal('');
   protected readonly capital = capital;
+  protected readonly muscleOf = muscleOf;
   protected readonly decimal = decimal;
   /** The lines whose exercise matches the search; with nothing typed, the one trained last first. */
   protected readonly found = computed(() => {
@@ -127,6 +129,7 @@ export class ProgressPage implements OnInit {
     return findExercises([...new Set(lines.map((l) => l.exercise))], this.query()).flatMap((e) => lines.filter((l) => l.exercise === e));
   });
   protected readonly weeks = computed(() => weeklyVolume(this.sets(), this.startOf(), new Date()));
+  protected readonly byId = signal<Map<number, Exercise>>(new Map());
   private readonly startOf = computed(() => new Map(this.sessions().filter((s) => s.startTime).map((s) => [s.id, s.startTime] as [number, string])));
   protected readonly byStrength = computed(() => { const l = this.current(); return !!l && measureOf(l.points, l.unit) === 'strength'; });
   private readonly injector = inject(Injector);
@@ -197,8 +200,9 @@ export class ProgressPage implements OnInit {
         const exercises: Exercise[] = result.exercises?.data ?? [];
         this.sessions.set(result.sessions?.data ?? []);
         this.sets.set(result.sets?.data ?? []);
+        this.byId.set(new Map(exercises.map((e) => [e.id, e])));
         this.buildRecords(exercises);
-        this.buildLines(exercises);
+        this.buildLines();
         this.failed.set(!result.exercises || !result.sessions || !result.sets);
         this.loading.set(false);
       },
@@ -247,9 +251,9 @@ export class ProgressPage implements OnInit {
     this.records.set(rows.sort((a, b) => b.oneRm - a.oneRm).slice(0, 8));
   }
 
-  private buildLines(exercises: Exercise[]) {
+  private buildLines() {
     const startOf = this.startOf();
-    const byId = new Map(exercises.map((e) => [e.id, e]));
+    const byId = this.byId();
     this.allLines.set(bestPerSession(this.sets(), startOf, Infinity));
     const lines: NamedLine[] = [];
     for (const l of bestPerSession(this.sets(), startOf)) {

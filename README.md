@@ -61,7 +61,7 @@ A training log that looks like a hardcore flyer. No badges, no streak emails, no
 |---|:---:|:---:|
 | Log workouts: weight in kg or lb, reps, effort as RIR or RPE per set, warm-up sets, and failure | ✓ | ✓ |
 | Log an exercise by time, in seconds instead of reps (a plank, for example) | ✓ | ✓ |
-| See progress, best sets and weekly volume in sets and tonnage | ✓ | ✓ |
+| See progress, best sets and weekly volume in sets and tonnage, by muscle and exercise | ✓ | ✓ |
 | Create routines and choose the order of their exercises | ✓ | ✓ |
 | Edit their own profile and password | ✓ | ✓ |
 | Light and dark theme | ✓ | ✓ |

@@ -5,11 +5,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime, forkJoin, of, switchMap, catchError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../services/exercise.service';
-import type { MuscleGroup } from '../../models/api-response.model';
+import type { Muscle, MuscleGroup } from '../../models/api-response.model';
 import type { CreateExerciseDto, Exercise, OneRepMax } from '../../models/exercise.model';
 import type { Side } from '../../models/exercise-set.model';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, type Art } from '../../shared/components/ui';
 import { apiMessage, capital, fold } from '../../shared/format';
+import { GROUP_OF, MUSCLES, isMuscle, muscleOf } from '../../shared/muscles';
 import { ToastService } from '../../shared/services/toast.service';
 import { TPipe, lang, locale } from '../../core/i18n/i18n';
 
@@ -38,6 +39,12 @@ const LIKE = 8;
               <button type="button" class="link" [disabled]="savingSide()" (click)="toggleSide()">{{ (unilateral() ? 'Log both sides together' : 'Log by side') | t }}</button>
               <p>{{ (timed() ? 'You log this exercise by time, in seconds.' : 'You log this exercise by reps.') | t }}</p>
               <button type="button" class="link" [disabled]="savingSide()" (click)="toggleTimed()">{{ (timed() ? 'Log by reps' : 'Log by time') | t }}</button>
+              <label class="fld"><span>{{ 'Counts in your weekly volume for' | t }}</span>
+                <select class="in" name="counts" [disabled]="savingSide()" (change)="chooseMuscle($any($event.target).value)">
+                  @if (!isMuscle(muscle())) { <option [value]="muscle()" selected disabled>{{ capital(muscle()) }}</option> }
+                  @for (m of muscles; track m) { <option [value]="m" [selected]="muscle() === m">{{ capital(m) }}</option> }
+                </select>
+              </label>
               @if (catalog()) { <p class="note">{{ 'Only for you: it does not change the exercise for anyone else.' | t }}</p> }
             </section>
             <section class="rm" [attr.aria-label]="'Estimated one-rep max' | t">
@@ -82,7 +89,7 @@ const LIKE = 8;
                   <p class="lead">{{ 'These exercises are already in the app:' | t }}</p>
                   <ul>
                     @for (e of similar(); track e.id) {
-                      <li><a [routerLink]="['/exercises', e.id]"><span class="name">{{ e.name }}</span><span class="muscle">{{ capital(e.muscleGroup) }}@if (e.ownerId != null) { · {{ 'Your own' | t }} }</span></a></li>
+                      <li><a [routerLink]="['/exercises', e.id]"><span class="name">{{ e.name }}</span><span class="muscle">{{ capital(muscleOf(e)) }}@if (e.ownerId != null) { · {{ 'Your own' | t }} }</span></a></li>
                     }
                   </ul>
                   @if (!confirmed()) {
@@ -96,7 +103,7 @@ const LIKE = 8;
               </section>
             }
             @if (open()) {
-              <fieldset><legend>{{ 'Muscle group' | t }}</legend>
+              <fieldset><legend>{{ 'Main muscle' | t }}</legend>
                 <div class="pick">
                   @for (m of muscles; track m) {
                     <label><input type="radio" name="muscle" [value]="m" [checked]="muscle() === m" (change)="muscle.set(m)" /><span>{{ capital(m) }}</span></label>
@@ -139,6 +146,7 @@ const LIKE = 8;
     .side { display: grid; gap: 4px; justify-items: start; max-width: 60ch; }
     .side p { margin: 0; font-size: 18px; }
     .side .note { font-size: 15px; }
+    .side .fld { width: min(100%, 360px); margin: 8px 0; }
     .pair { display: flex; flex-wrap: wrap; gap: 12px 48px; }
     .check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 17px; cursor: pointer; }
     .check input { width: 20px; height: 20px; flex: none; appearance: auto; padding: 0; }
@@ -165,7 +173,9 @@ export class ExerciseFormPage implements OnInit {
 
   protected readonly capital = capital;
   protected readonly spanish = lang === 'es';
-  protected readonly muscles: MuscleGroup[] = ['chest', 'back', 'legs', 'arms', 'delts', 'abs'];
+  protected readonly muscles = MUSCLES;
+  protected readonly muscleOf = muscleOf;
+  protected readonly isMuscle = isMuscle;
   protected readonly isEdit = signal(false);
   protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
@@ -173,7 +183,7 @@ export class ExerciseFormPage implements OnInit {
   protected readonly name = signal('');
   protected readonly description = signal('');
   protected readonly tip = signal('');
-  protected readonly muscle = signal<MuscleGroup | ''>('');
+  protected readonly muscle = signal<Muscle | MuscleGroup | ''>('');
   protected readonly exercise = signal<Exercise | null>(null);
   /** Where to go after creating, when another page sent the person here (a routine, a workout). */
   protected readonly back = safePath(this.route.snapshot.queryParamMap.get('back'));
@@ -266,6 +276,15 @@ export class ExerciseFormPage implements OnInit {
     });
   }
 
+  protected chooseMuscle(muscle: Muscle) {
+    this.savingSide.set(true); this.error.set(null);
+    this.exerciseService.setMuscle(this.editId, muscle).subscribe({
+      next: ({ data }) => { this.savingSide.set(false); this.exercise.set({ ...this.exercise()!, muscle: data.muscle, muscleGroup: data.muscleGroup }); this.muscle.set(muscleOf(data)); },
+      // Back to the one that is saved, also in the list.
+      error: (err) => { this.savingSide.set(false); this.muscle.set(''); setTimeout(() => this.muscle.set(muscleOf(this.exercise()!))); this.error.set(apiMessage(err)); },
+    });
+  }
+
   private load() {
     this.loading.set(true);
     // Admins edit the catalog as it is stored, in English.
@@ -278,7 +297,7 @@ export class ExerciseFormPage implements OnInit {
   private fill(e: Exercise) {
     this.exercise.set(e);
     this.name.set(e.name); this.description.set(e.description);
-    this.tip.set(e.executionTip); this.muscle.set(e.muscleGroup); this.unilateral.set(!!e.unilateral); this.timed.set(!!e.timed);
+    this.tip.set(e.executionTip); this.muscle.set(muscleOf(e)); this.unilateral.set(!!e.unilateral); this.timed.set(!!e.timed);
   }
 
   protected onName(text: string) {
@@ -319,10 +338,10 @@ export class ExerciseFormPage implements OnInit {
   }
 
   protected onSubmit() {
-    const muscleGroup = this.muscle();
+    const muscle = this.muscle();
     const name = this.name().trim();
-    if (!name || !muscleGroup) { this.error.set('Write a name and choose a muscle group.'); return; }
-    const dto: CreateExerciseDto = { name, description: this.description().trim(), executionTip: this.tip().trim(), muscleGroup, unilateral: this.unilateral(), timed: this.timed() };
+    if (!name || !muscle) { this.error.set('Write a name and choose the main muscle.'); return; }
+    const dto: CreateExerciseDto = { name, description: this.description().trim(), executionTip: this.tip().trim(), ...(isMuscle(muscle) ? { muscle, muscleGroup: GROUP_OF[muscle] } : { muscleGroup: muscle }), unilateral: this.unilateral(), timed: this.timed() };
     this.submitting.set(true); this.error.set(null);
     (this.isEdit() ? this.exerciseService.update(this.editId, dto) : this.exerciseService.create(dto)).subscribe({
       next: ({ data }) => {

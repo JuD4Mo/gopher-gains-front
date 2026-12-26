@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import type { ApiResponse, MuscleGroup, RoutineType } from '../../models/api-response.model';
+import type { ApiResponse, Muscle, MuscleGroup, RoutineType } from '../../models/api-response.model';
 import type { CreateExerciseDto, Exercise, OneRepMax, UpdateExerciseDto } from '../../models/exercise.model';
 import type { CreateRoutineDto, Routine, UpdateRoutineDto } from '../../models/routine.model';
 import type { CreateRoutineExerciseDto, RoutineExercise, UpdateRoutineExerciseDto } from '../../models/routine-exercise.model';
@@ -11,6 +11,7 @@ import { SyncService } from './sync.service';
 import { lang, t } from '../i18n/i18n';
 import { findable, fold } from '../../shared/format';
 import { catalogUnilateral } from '../../shared/sides';
+import { GROUP_OF } from '../../shared/muscles';
 import { catalogTimed } from '../../shared/unit';
 import type { Side } from '../../models/exercise-set.model';
 
@@ -26,17 +27,18 @@ export function exerciseCatalog(english = false): Promise<Exercise[]> {
   const spanish = !english && lang === 'es';
   let catalog = catalogs.get(spanish);
   if (!catalog) {
-    catalog = import('./catalog').then(({ EXERCISES }) => EXERCISES.map(([id, name, muscleGroup, description, executionTip, nameEs, descriptionEs]) => (
+    catalog = import('./catalog').then(({ EXERCISES }) => EXERCISES.map(([id, name, muscleGroup, muscle, description, executionTip, nameEs, descriptionEs]) => (
       spanish && nameEs
-        ? { id, name: nameEs, originalName: name, muscleGroup: muscleGroup as MuscleGroup, description: descriptionEs ?? description, executionTip, ownerId: null, unilateral: catalogUnilateral(name), timed: catalogTimed(name), createdAt: '', updatedAt: '' }
-        : { id, name, muscleGroup: muscleGroup as MuscleGroup, description, executionTip, ownerId: null, unilateral: catalogUnilateral(name), timed: catalogTimed(name), createdAt: '', updatedAt: '' })));
+        ? { id, name: nameEs, originalName: name, muscleGroup: muscleGroup as MuscleGroup, muscle: muscle as Muscle, description: descriptionEs ?? description, executionTip, ownerId: null, unilateral: catalogUnilateral(name), timed: catalogTimed(name), createdAt: '', updatedAt: '' }
+        : { id, name, muscleGroup: muscleGroup as MuscleGroup, muscle: muscle as Muscle, description, executionTip, ownerId: null, unilateral: catalogUnilateral(name), timed: catalogTimed(name), createdAt: '', updatedAt: '' })));
     catalogs.set(spanish, catalog);
   }
   return catalog;
 }
 
 /** What a person may choose for themselves on a catalog exercise. Also the key of their choices in meta. */
-export type Preference = 'unilateral' | 'timed';
+export interface Preferences { unilateral: boolean; timed: boolean; muscle: Muscle; }
+export type Preference = keyof Preferences;
 
 /**
  * What a person without an account reads and writes besides sessions and
@@ -47,15 +49,15 @@ export type Preference = 'unilateral' | 'timed';
 export class GuestStore {
   private readonly sync = inject(SyncService);
 
-  /** The person's own choices for catalog exercises (by side or not, by time or not), like the API's exercise_preference. */
-  async preferences(kind: Preference): Promise<Record<number, boolean>> {
-    return ((await (await this.sync.local()).meta.get(kind))?.value as Record<number, boolean> | undefined) ?? {};
+  /** The person's own choices for catalog exercises (by side or not, by time or not, the muscle), like the API's exercise_preference. */
+  async preferences<K extends Preference>(kind: K): Promise<Record<number, Preferences[K]>> {
+    return ((await (await this.sync.local()).meta.get(kind))?.value as Record<number, Preferences[K]> | undefined) ?? {};
   }
 
   /** The catalog with the person's own choices applied. */
   private async catalog(): Promise<Exercise[]> {
-    const [sides, times] = await Promise.all([this.preferences('unilateral'), this.preferences('timed')]);
-    return (await exerciseCatalog()).map((e) => ({ ...e, unilateral: sides[e.id] ?? e.unilateral, timed: times[e.id] ?? e.timed }));
+    const [sides, times, muscles] = await Promise.all([this.preferences('unilateral'), this.preferences('timed'), this.preferences('muscle')]);
+    return (await exerciseCatalog()).map((e) => ({ ...e, unilateral: sides[e.id] ?? e.unilateral, timed: times[e.id] ?? e.timed, ...(muscles[e.id] && { muscle: muscles[e.id], muscleGroup: GROUP_OF[muscles[e.id]] }) }));
   }
 
   /** The person's own exercises first, newest first; then the catalog, A to Z (it has no dates to order by). */
@@ -82,7 +84,7 @@ export class GuestStore {
   async createExercise(dto: CreateExerciseDto): Promise<ApiResponse<Exercise>> {
     if (await this.nameTaken(dto.name)) throw problem(409, 'There is already an exercise with this name');
     const now = new Date().toISOString();
-    const e: Exercise = { id: newLocalId(), name: dto.name.trim(), description: dto.description, executionTip: dto.executionTip, muscleGroup: dto.muscleGroup, unilateral: !!dto.unilateral, timed: !!dto.timed, ownerId: GUEST.id, createdAt: now, updatedAt: now };
+    const e: Exercise = { id: newLocalId(), name: dto.name.trim(), description: dto.description, executionTip: dto.executionTip, muscleGroup: dto.muscle ? GROUP_OF[dto.muscle] : dto.muscleGroup, muscle: dto.muscle, unilateral: !!dto.unilateral, timed: !!dto.timed, ownerId: GUEST.id, createdAt: now, updatedAt: now };
     await (await this.sync.local()).exercises.add(e);
     return { status: 201, data: e };
   }
@@ -94,18 +96,19 @@ export class GuestStore {
     if (dto.name !== undefined && await this.nameTaken(dto.name, id)) throw problem(409, 'There is already an exercise with this name');
     const next: Exercise = { ...e, ...Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined)), updatedAt: new Date().toISOString() };
     if (dto.name !== undefined) next.name = dto.name.trim();
+    if (dto.muscle) next.muscleGroup = GROUP_OF[dto.muscle];
     await db.exercises.put(next);
     return { status: 200, data: next };
   }
 
   /** Like the API: on a catalog exercise it is the person's own choice (null goes back to the catalog's); on their own it changes the exercise. */
-  async setPreference(id: number, kind: Preference, value: boolean | null): Promise<ApiResponse<Exercise>> {
+  async setPreference<K extends Preference>(id: number, kind: K, value: Preferences[K] | null): Promise<ApiResponse<Exercise>> {
     const db = await this.sync.local();
     if (id < 0) {
       if (value === null) throw problem(400, 'Only catalog exercises have a personal choice to reset');
       const e = await db.exercises.get(id);
       if (!e) throw problem(404, 'Exercise with id {id} not found', { id });
-      await db.exercises.put({ ...e, [kind]: value, updatedAt: new Date().toISOString() });
+      await db.exercises.put({ ...e, [kind]: value, ...(kind === 'muscle' && { muscleGroup: GROUP_OF[value as Muscle] }), updatedAt: new Date().toISOString() });
     } else {
       await this.exercise(id);
       const prefs = await this.preferences(kind);

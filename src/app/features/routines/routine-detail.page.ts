@@ -13,6 +13,7 @@ import { canEditRoutine } from './can-edit';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent, SleeveComponent } from '../../shared/components/ui';
 import { apiMessage, capital, findExercises, pad } from '../../shared/format';
+import { muscleOf } from '../../shared/muscles';
 import { TPipe, t, plural } from '../../core/i18n/i18n';
 
 @Component({
@@ -41,7 +42,7 @@ import { TPipe, t, plural } from '../../core/i18n/i18n';
                 <li class="track">
                   <span class="num step">{{ re.stepNumber }}</span>
                   <span class="ttl name">{{ name }}</span>
-                  <span class="sub">{{ capital(byId()[re.exerciseId]?.muscleGroup ?? '') }}</span>
+                  <span class="sub">@if (byId()[re.exerciseId]; as e) { {{ capital(muscleOf(e)) }} }</span>
                   <span class="dots"></span>
                   @if (canEdit()) {
                     <span class="edit">
@@ -62,12 +63,12 @@ import { TPipe, t, plural } from '../../core/i18n/i18n';
                 <div class="which">
                   @if (byId()[newExercise()]; as ex) {
                     <div class="fld"><span>{{ 'Exercise' | t }}</span></div>
-                    <div class="chosen"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span><button #change type="button" class="link" (click)="unchoose()">{{ 'Change' | t }}</button></div>
+                    <div class="chosen"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(muscleOf(ex)) }}</span><button #change type="button" class="link" (click)="unchoose()">{{ 'Change' | t }}</button></div>
                   } @else {
                     <label class="fld"><span>{{ 'Exercise' | t }}</span><input #search class="in" type="search" [placeholder]="'Search by name or muscle' | t" autocomplete="off" [(ngModel)]="query" name="query" (keydown.enter)="$event.preventDefault()" /></label>
                     <p class="note count" role="status">{{ found().length > max ? ('Showing {max} of {n}. Type to narrow it down.' | t: { max: max, n: found().length }) : plural(found().length, '{n} exercise.', '{n} exercises.') }}</p>
                     <div class="opts">
-                      @for (ex of shown(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> }
+                      @for (ex of shown(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(muscleOf(ex)) }}</span></button> }
                       @empty { <p class="note">{{ 'Try another name.' | t }}</p> }
                     </div>
                     @if (shown().length < found().length) { <button type="button" class="link more" (click)="showAll.set(query())">{{ 'Show all {n}' | t: { n: found().length } }}</button> }
@@ -120,6 +121,7 @@ export class RoutineDetailPage implements OnInit {
 
   protected readonly pad = pad;
   protected readonly capital = capital;
+  protected readonly muscleOf = muscleOf;
   protected readonly routine = signal<Routine | null>(null);
   protected readonly canEdit = computed(() => canEditRoutine(this.routine(), this.auth));
   protected readonly moves = signal<RoutineExercise[]>([]);

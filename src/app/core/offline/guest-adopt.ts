@@ -48,8 +48,8 @@ export class GuestAdopt {
     const guest = new LocalDb('guest');
     try {
       const [sessions, sets, routines, own] = await Promise.all([guest.sessions.toArray(), guest.sets.toArray(), guest.routines.toArray(), guest.exercises.toArray()]);
-      // Their own choices for catalog exercises: by side or not, by time or not.
-      const choices = await Promise.all((['unilateral', 'timed'] as const).map(async (kind) => ({ kind, prefs: ((await guest.meta.get(kind))?.value as Record<number, boolean> | undefined) ?? {} })));
+      // Their own choices for catalog exercises: by side or not, by time or not, the muscle.
+      const choices = await Promise.all((['unilateral', 'timed', 'muscle'] as const).map(async (kind) => ({ kind, prefs: ((await guest.meta.get(kind))?.value as Record<number, boolean | string> | undefined) ?? {} })));
       if (!sessions.length && !routines.length && !own.length && choices.every((c) => !Object.keys(c.prefs).length)) { guest.close(); await Dexie.delete(name); return; }
 
       const exerciseId = await this.exerciseMap();
@@ -60,7 +60,7 @@ export class GuestAdopt {
       // stopping, or with the same name) is found by name instead.
       for (const e of own) {
         const { data } = await firstValueFrom(this.http.post<ApiResponse<Exercise>>(`${this.api}/exercise/create`, {
-          name: e.name, description: e.description, executionTip: e.executionTip, muscleGroup: e.muscleGroup, unilateral: !!e.unilateral, timed: !!e.timed,
+          name: e.name, description: e.description, executionTip: e.executionTip, muscleGroup: e.muscleGroup, muscle: e.muscle ?? undefined, unilateral: !!e.unilateral, timed: !!e.timed,
         })).catch(async (err) => {
           if (!(err instanceof HttpErrorResponse && err.status === 409)) throw err;
           const found = await firstValueFrom(this.http.get<ApiResponse<Exercise[]>>(`${this.api}/exercise/getAll`, { params: { name: e.name, limit: 50 }, headers: ENGLISH }));

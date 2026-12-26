@@ -10,6 +10,7 @@ import type { Exercise } from '../../models/exercise.model';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { EmptyComponent, ErrorComponent, FindComponent, LoadingComponent, PageHeadComponent, TabsComponent } from '../../shared/components/ui';
 import { apiMessage, capital, pad } from '../../shared/format';
+import { muscleOf } from '../../shared/muscles';
 import { weightText } from '../../shared/unit';
 import { TPipe, plural } from '../../core/i18n/i18n';
 
@@ -37,7 +38,7 @@ import { TPipe, plural } from '../../core/i18n/i18n';
             <a class="track" [routerLink]="['/exercises', ex.id]">
               <span class="no">{{ ex.ownerId != null ? '·' : pad(ex.id, 3) }}</span>
               <span class="ttl name">{{ ex.name }}</span>
-              <span class="sub">{{ capital(ex.muscleGroup) }}@if (ex.ownerId != null) { · {{ 'Your own' | t }} }</span>
+              <span class="sub">{{ capital(muscleOf(ex)) }}@if (ex.ownerId != null) { · {{ 'Your own' | t }} }</span>
               <span class="dots"></span>
               <span class="val">{{ lastWeight()[ex.id] !== undefined ? lastWeight()[ex.id] : ('Not logged' | t) }}</span>
             </a>
@@ -56,6 +57,7 @@ export class ExerciseListPage implements OnInit {
 
   protected readonly pad = pad;
   protected readonly capital = capital;
+  protected readonly muscleOf = muscleOf;
   protected readonly plural = plural;
   /** "Yours" is not a muscle: it shows only the exercises the person made. */
   protected readonly muscles = ['All', 'Chest', 'Back', 'Legs', 'Arms', 'Delts', 'Abs', ...(this.auth.isAdmin() ? [] : ['Yours'])];

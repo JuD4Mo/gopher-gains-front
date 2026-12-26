@@ -42,8 +42,24 @@ export function setRows(sets: ExerciseSet[]): SetRow[] {
   return [...rows.values()];
 }
 
-/** A week of training, from its Monday. */
-export interface Week { start: Date; sets: number; kg: number; }
+export interface Volume { sets: number; kg: number; }
+/** A week of training, from its Monday, and what each exercise added to it. */
+export interface Week extends Volume { start: Date; byExercise: Map<number, Volume>; }
+
+/** The same weeks with only some exercises, such as those of one muscle. */
+export function weeksOf(weeks: Week[], keep: (exerciseId: number) => boolean): Week[] {
+  return weeks.map(({ start, byExercise }) => {
+    const kept = new Map([...byExercise].filter(([id]) => keep(id)));
+    return { start, ...total(kept.values()), byExercise: kept };
+  });
+}
+
+/** Volumes added up. No set belongs to two exercises, so the parts give the whole. */
+export function total(parts: Iterable<Volume>): Volume {
+  let sets = 0, kg = 0;
+  for (const p of parts) { sets += p.sets; kg += p.kg; }
+  return { sets, kg };
+}
 
 const monday = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
 
@@ -57,7 +73,12 @@ export function weeklyVolume(sets: ExerciseSet[], startOf: Map<number, string>, 
   const last = monday(now);
   return Array.from({ length: count }, (_, i) => {
     const start = new Date(last.getFullYear(), last.getMonth(), last.getDate() - 7 * (count - 1 - i));
-    const list = byWeek.get(start.getTime()) ?? [];
-    return { start, sets: countSets(list), kg: volume(list) };
+    const byExercise = new Map<number, Volume>();
+    const list = (byWeek.get(start.getTime()) ?? []).filter(effective);
+    for (const id of new Set(list.map((s) => s.exerciseId))) {
+      const own = list.filter((s) => s.exerciseId === id);
+      byExercise.set(id, { sets: countSets(own), kg: volume(own) });
+    }
+    return { start, ...total(byExercise.values()), byExercise };
   });
 }

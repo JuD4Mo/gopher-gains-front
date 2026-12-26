@@ -16,6 +16,7 @@ import type { WorkoutSession } from '../../models/session.model';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent } from '../../shared/components/ui';
 import { apiMessage, capital, fullDate, number, pad, weekday, findExercises } from '../../shared/format';
+import { muscleOf } from '../../shared/muscles';
 import { ToastService } from '../../shared/services/toast.service';
 import { NO_VALUES, SetEntryComponent, type SetValues } from './set-entry.component';
 import { bySetThenSide, firstSide, nextSlot, rememberFirstSide, trainedOrder } from '../../shared/sides';
@@ -120,7 +121,7 @@ interface Block { id: number; name: string; muscle: string; unilateral: boolean;
           <section class="choose">
             <div class="between"><h2 class="shout h2">{{ 'Which one' | t }}</h2><button type="button" class="link" (click)="choosing.set(false)">{{ 'Cancel' | t }}</button></div>
             <input class="in" type="search" [placeholder]="'Type to filter' | t" [attr.aria-label]="'Filter exercises' | t" [(ngModel)]="filter" />
-            <div class="opts">@for (ex of options(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(ex.muscleGroup) }}</span></button> } @empty { <p class="note">{{ 'No exercises found.' | t }}</p> }</div>
+            <div class="opts">@for (ex of options(); track ex.id) { <button type="button" (click)="choose(ex)"><span class="name">{{ ex.name }}</span><span class="muscle">{{ capital(muscleOf(ex)) }}</span></button> } @empty { <p class="note">{{ 'No exercises found.' | t }}</p> }</div>
             <a class="link make" routerLink="/exercises/new" [queryParams]="{ name: filter().trim() || null, back: here }">{{ 'Not in the list? Make it' | t }}</a>
           </section>
         } @else if (blocks().length && s.status === 'in_progress') {
@@ -257,6 +258,7 @@ export class SessionDetailPage implements OnInit {
   protected readonly pad = pad;
   protected readonly num = number;
   protected readonly capital = capital;
+  protected readonly muscleOf = muscleOf;
   protected readonly weekday = weekday;
   protected readonly fullDate = fullDate;
 
@@ -337,7 +339,7 @@ export class SessionDetailPage implements OnInit {
       return {
         id,
         name: byId.get(id)?.name ?? `Exercise ${id}`,
-        muscle: byId.get(id)?.muscleGroup ?? '',
+        muscle: byId.has(id) ? muscleOf(byId.get(id)!) : '',
         unilateral: !!byId.get(id)?.unilateral,
         timed: !!byId.get(id)?.timed,
         sets: this.sets().filter((s) => s.exerciseId === id).sort(bySetThenSide),

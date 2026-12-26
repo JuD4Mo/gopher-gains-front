@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseSet } from '../models/exercise-set.model';
-import { countSets, setNumber, setRows, volume, weeklyVolume } from './sets';
+import { countSets, setNumber, setRows, volume, weeklyVolume, weeksOf } from './sets';
 
 let id = 0;
 const set = (stepNumber: number, weight: number, repetitions: number, more: Partial<ExerciseSet> = {}): ExerciseSet => ({
@@ -43,5 +43,11 @@ describe('weeklyVolume', () => {
   it('goes Monday to Sunday by the start of the session, with empty weeks', () => {
     const weeks = weeklyVolume([set(1, 100, 8), set(2, 100, 7), set(1, 50, 10, { wsessionId: 2 }), set(1, 50, 10, { wsessionId: 3 })], starts, now, 3);
     expect(weeks.map((w) => [w.start.getDate(), w.sets, w.kg])).toEqual([[7, 0, 0], [14, 1, 500], [21, 2, 1500]]);
+  });
+  it('splits a week by exercise, and the parts add up', () => {
+    const [week] = weeklyVolume([set(1, 40, 10, { warmup: true }), set(2, 100, 8), set(3, 100, 7), set(1, 20, 12, { exerciseId: 2 }), set(1, 5, 9, { exerciseId: 3, warmup: true })], starts, now, 1);
+    expect([...week.byExercise]).toEqual([[1, { sets: 2, kg: 1500 }], [2, { sets: 1, kg: 240 }]]);
+    expect([week.sets, week.kg]).toEqual([3, 1740]);
+    expect(weeksOf([week], (id) => id === 2)[0]).toMatchObject({ sets: 1, kg: 240 });
   });
 });

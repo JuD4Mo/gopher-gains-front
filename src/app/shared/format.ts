@@ -2,6 +2,7 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import type { ApiError } from '../models/api-response.model';
 import type { Exercise } from '../models/exercise.model';
 import { locale, t } from '../core/i18n/i18n';
+import { muscleOf } from './muscles';
 
 /** The clearest text the API gives for an error. */
 export function apiMessage(err: HttpErrorResponse, fallback = 'Something went wrong. Try again.'): string {
@@ -56,7 +57,7 @@ export function fold(text: string): string {
 export function findable(e: Exercise, query: string): boolean {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const text = fold(`${e.name} ${e.originalName ?? ''} ${e.muscleGroup} ${capital(e.muscleGroup)}`);
+  const text = fold(`${e.name} ${e.originalName ?? ''} ${e.muscleGroup} ${capital(e.muscleGroup)} ${muscleOf(e)} ${capital(muscleOf(e))}`);
   return words.every((w) => text.includes(w));
 }
 
