@@ -12,6 +12,8 @@ import { PaginationComponent } from '../../shared/components/pagination.componen
 import { EmptyComponent, ErrorComponent, LoadingComponent, PageHeadComponent, TabsComponent } from '../../shared/components/ui';
 import { apiMessage, dayLabel, minutesOf } from '../../shared/format';
 import { ToastService } from '../../shared/services/toast.service';
+import { TrashService } from '../../core/offline/trash';
+import { trashKey } from '../../core/offline/local-db';
 import { SessionCalendarComponent, thisMonth } from './session-calendar.component';
 import { TPipe, t, plural } from '../../core/i18n/i18n';
 
@@ -128,13 +130,22 @@ export class SessionListPage implements OnInit {
   protected onStatus(v: string) { this.status.set(v); this.page = 1; this.load(); }
   protected onPage(p: number) { this.page = p; this.load(); }
 
+  private readonly trash = inject(TrashService);
+
+  private refresh() { this.version.update((v) => v + 1); this.load(); }
+
   protected confirmDelete(s: WorkoutSession) {
+    const name = s.observations || t('Workout session'), guest = this.auth.guest();
     this.dialog().open({
       title: 'Delete it?',
-      message: t('"{name}" and all its sets will be deleted. This cannot be undone.', { name: s.observations || t('Workout session') }),
+      message: guest ? t('"{name}" and all its sets go to the trash. You can bring it back for 30 days.', { name }) : t('"{name}" and all its sets will be deleted. This cannot be undone.', { name }),
       confirmText: 'Delete session',
       onConfirm: () => this.sessionService.delete(s.id).subscribe({
-        next: () => { this.toast.show('Session deleted'); this.version.update((v) => v + 1); this.load(); },
+        next: () => {
+          this.refresh();
+          if (!guest) { this.toast.show('Session deleted'); return; }
+          this.toast.undo('Session deleted', async () => { await this.trash.restore(trashKey('session', s.clientId!)); this.refresh(); });
+        },
         error: (err) => this.error.set(apiMessage(err)),
       }),
     });

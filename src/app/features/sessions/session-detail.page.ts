@@ -16,6 +16,7 @@ import type { WorkoutSession } from '../../models/session.model';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent } from '../../shared/components/ui';
 import { apiMessage, capital, fullDate, number, pad, weekday, findExercises } from '../../shared/format';
+import { TrashService } from '../../core/offline/trash';
 import { muscleOf } from '../../shared/muscles';
 import { ToastService } from '../../shared/services/toast.service';
 import { NO_VALUES, SetEntryComponent, type SetValues } from './set-entry.component';
@@ -635,7 +636,16 @@ export class SessionDetailPage implements OnInit {
     });
   }
 
+  private readonly trash = inject(TrashService);
+
+  /** Without an account nothing is asked: the toast takes it back. */
+  private removeWithUndo(ids: number[], text: string, then: () => void = () => undefined) {
+    this.error.set(null);
+    this.trash.removeSets(ids).then((undo) => { then(); this.loadSets(); this.toast.undo(text, async () => { await undo(); this.loadSets(); }); }, (err) => { this.fail(err); this.loadSets(); });
+  }
+
   protected confirmDeleteSet(b: Block, set: ExerciseSet) {
+    if (this.syncs.isGuest) { this.removeWithUndo([set.id], 'Set deleted'); return; }
     this.dialog().open({
       title: 'Delete set?', message: t('Set {n} of {name}, {weight} for {reps}.', { n: this.setLabel(b, set), name: b.name, weight: weightText(set.weight, set.weightUnit), reps: amount(set.repetitions, set.unit) }), confirmText: 'Delete set',
       onConfirm: () => this.setService.delete(set.id).subscribe({ next: () => { this.toast.show('Set deleted'); this.loadSets(); }, error: this.fail }),
@@ -643,6 +653,7 @@ export class SessionDetailPage implements OnInit {
   }
 
   protected confirmDeleteExercise(b: Block) {
+    if (this.syncs.isGuest) { this.removeWithUndo(b.sets.map((s) => s.id), 'Exercise removed', () => this.extra.update((x) => x.filter((i) => i !== b.id))); return; }
     this.dialog().open({
       title: 'Delete all?', message: t('All {n} sets of {name} in this session will be deleted.', { n: b.sets.length, name: b.name }), confirmText: 'Delete sets',
       onConfirm: () => from(b.sets).pipe(concatMap((s) => this.setService.delete(s.id)), last()).subscribe({

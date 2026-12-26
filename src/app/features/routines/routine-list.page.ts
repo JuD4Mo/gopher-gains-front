@@ -1,4 +1,5 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, effect, untracked } from '@angular/core';
+import { SyncService } from '../../core/offline/sync.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { RoutineService } from '../../services/routine.service';
@@ -41,6 +42,13 @@ import { TPipe, plural } from '../../core/i18n/i18n';
 export class RoutineListPage implements OnInit {
   private readonly routineService = inject(RoutineService);
   private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    // Undoing a deletion brings a routine back while the list is open.
+    const sync = inject(SyncService);
+    let seen = sync.version();
+    effect(() => { const v = sync.version(); if (v !== seen) { seen = v; untracked(() => this.load()); } });
+  }
 
   protected readonly plural = plural;
   protected readonly types = ['All', 'Default', 'Customized'];

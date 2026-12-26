@@ -27,6 +27,9 @@ pub fn run() {
                     .title("Gopher Gains")
                     .inner_size(1280.0, 820.0)
                     .min_inner_size(360.0, 600.0)
+                    // Without this macOS and Linux ignore downloads. They go to the
+                    // Downloads folder: the backup of the account page.
+                    .on_download(|_, _| true)
                     .build()?;
             }
             #[cfg(mobile)]

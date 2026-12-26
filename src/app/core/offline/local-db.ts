@@ -59,6 +59,15 @@ export interface Deletion {
   kind: 'session' | 'set';
 }
 
+/** How long something deleted stays in the trash. */
+export const TRASH_DAYS = 30;
+export const trashKey = (kind: 'session' | 'routine', id: string | number): string => `${kind}:${id}`;
+
+/** A deleted routine or session with all it had, to bring it back. sessionIds: the workouts done with the routine. */
+export type TrashItem = { key: string; deletedAt: string } & (
+  | { kind: 'session'; session: LocalSession; sets: LocalSet[] }
+  | { kind: 'routine'; routine: Routine; moves: RoutineExercise[]; sessionIds: string[] });
+
 /** The last answer of an API read, to show it without internet. */
 export interface CachedResponse {
   url: string;
@@ -73,8 +82,8 @@ export interface Meta {
 
 /**
  * One database per person, so two people on one device never mix data.
- * 'guest' is the one used without an account; only it keeps routines and
- * the person's own exercises here, with negative ids. A signed in member's
+ * 'guest' is the one used without an account; only it keeps routines, the
+ * trash and the person's own exercises here, with negative ids. A signed in member's
  * stay on the API.
  */
 export class LocalDb extends Dexie {
@@ -86,6 +95,7 @@ export class LocalDb extends Dexie {
   routines!: Table<Routine, number>;
   moves!: Table<RoutineExercise, [number, number]>;
   exercises!: Table<Exercise, number>;
+  trash!: Table<TrashItem, string>;
 
   constructor(owner: number | 'guest') {
     super(LocalDb.nameFor(owner));
@@ -103,6 +113,14 @@ export class LocalDb extends Dexie {
     this.version(3).stores({
       exercises: '&id',
     });
+    this.version(4).stores({
+      trash: '&key, deletedAt',
+    });
+  }
+
+  /** Drops what has been in the trash for longer than its days. */
+  async purgeTrash(): Promise<void> {
+    await this.trash.where('deletedAt').below(new Date(Date.now() - TRASH_DAYS * 86_400_000).toISOString()).delete();
   }
 
   static nameFor(owner: number | 'guest'): string { return `gopher-gains-${owner}`; }

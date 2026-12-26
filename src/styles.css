@@ -312,6 +312,8 @@ fieldset legend { font-weight: 700; font-size: 15px; }
 @keyframes feed { from { transform: scaleX(.06); } to { transform: scaleX(.46); } }
 .toast { position: fixed; z-index: 80; left: 50%; translate: -50% 0; bottom: 92px; background: var(--ink); color: var(--ground); padding: 14px 24px; font-weight: 800; font-stretch: 110%; animation: rise .3s var(--ease); max-width: calc(100vw - 32px); }
 .toast.bad { background: var(--danger); }
+.toast button { min-height: 44px; margin: -10px -14px -10px 10px; padding: 0 14px; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.toast button:focus-visible { outline-color: var(--ground); outline-offset: -4px; }
 /* On phones the toast shows at the top: the bottom holds the dock, the form and the rest timer.
    After the rule above, or its bottom would win and stretch the toast down the whole screen. */
 @media (max-width: 1080px) {

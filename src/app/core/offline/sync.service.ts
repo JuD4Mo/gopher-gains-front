@@ -47,6 +47,9 @@ export class SyncService {
   /** The open database, or null when nobody who syncs is signed in. */
   get database(): LocalDb | null { return this.db; }
 
+  /** Without an account: what is deleted goes to the trash. */
+  get isGuest(): boolean { return this.owner === 'guest'; }
+
   /** Opens the data of someone without an account. It never syncs; signing in moves it to the account. */
   openGuest(): Promise<void> {
     if (this.db && this.owner === 'guest') return this.ready;
@@ -54,7 +57,8 @@ export class SyncService {
     this.owner = 'guest';
     this.db = new LocalDb('guest');
     this.state.set('guest');
-    this.ready = this.db.open().then(() => undefined);
+    const db = this.db;
+    this.ready = db.open().then(() => db.purgeTrash());
     return this.ready;
   }
 

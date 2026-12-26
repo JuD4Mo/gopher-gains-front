@@ -13,6 +13,8 @@ import { canEditRoutine } from './can-edit';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import { EmptyComponent, ErrorComponent, LoadingComponent, SleeveComponent } from '../../shared/components/ui';
 import { apiMessage, capital, findExercises, pad } from '../../shared/format';
+import { TrashService } from '../../core/offline/trash';
+import { ToastService } from '../../shared/services/toast.service';
 import { muscleOf } from '../../shared/muscles';
 import { TPipe, t, plural } from '../../core/i18n/i18n';
 
@@ -233,7 +235,17 @@ export class RoutineDetailPage implements OnInit {
     });
   }
 
+  private readonly trash = inject(TrashService);
+  private readonly toast = inject(ToastService);
+
   protected confirmRemove(re: RoutineExercise) {
+    if (this.auth.guest()) { // no question: it can be undone
+      this.trash.removeMove(this.id, re.exerciseId).then((undo) => {
+        this.reload();
+        this.toast.undo(t('{name} left the routine', { name: this.byId()[re.exerciseId]?.name ?? t('This exercise') }), async () => { await undo(); this.reload(); });
+      }, (err) => this.error.set(apiMessage(err)));
+      return;
+    }
     this.dialog().open({
       title: 'Remove it?',
       message: t('{name} leaves the routine. Sets already logged stay.', { name: this.byId()[re.exerciseId]?.name ?? t('This exercise') }),

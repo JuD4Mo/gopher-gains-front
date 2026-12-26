@@ -7,6 +7,8 @@ import type { RoutineType } from '../../models/api-response.model';
 import type { CreateRoutineDto } from '../../models/routine.model';
 import { ErrorComponent, LoadingComponent, PageHeadComponent, PlateComponent, SleeveComponent } from '../../shared/components/ui';
 import { apiMessage } from '../../shared/format';
+import { TrashService } from '../../core/offline/trash';
+import { trashKey } from '../../core/offline/local-db';
 import { ToastService } from '../../shared/services/toast.service';
 import { TPipe, t } from '../../core/i18n/i18n';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
@@ -112,15 +114,22 @@ export class RoutineFormPage implements OnInit {
     });
   }
 
+  private readonly trash = inject(TrashService);
+
   protected confirmDelete() {
+    const name = this.name() || t('This routine'), id = this.id(), guest = this.auth.guest();
     this.dialog().open({
       title: 'Delete routine?',
-      message: t('{name} and its list of exercises are deleted. Workouts you already did with it stay.', { name: this.name() || t('This routine') }),
+      message: guest ? t('{name} and its list of exercises go to the trash. You can bring it back for 30 days. Workouts you already did with it stay.', { name }) : t('{name} and its list of exercises are deleted. Workouts you already did with it stay.', { name }),
       confirmText: 'Delete routine',
       onConfirm: () => {
         this.submitting.set(true);
         this.routineService.delete(this.id()).subscribe({
-          next: () => { this.toast.show('Routine deleted'); this.router.navigate(['/routines']); },
+          next: () => {
+            if (guest) this.toast.undo('Routine deleted', () => this.trash.restore(trashKey('routine', id)));
+            else this.toast.show('Routine deleted');
+            this.router.navigate(['/routines']);
+          },
           error: (err) => { this.error.set(apiMessage(err)); this.submitting.set(false); },
         });
       },

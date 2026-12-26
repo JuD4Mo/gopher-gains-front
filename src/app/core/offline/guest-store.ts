@@ -5,7 +5,7 @@ import type { CreateExerciseDto, Exercise, OneRepMax, UpdateExerciseDto } from '
 import type { CreateRoutineDto, Routine, UpdateRoutineDto } from '../../models/routine.model';
 import type { CreateRoutineExerciseDto, RoutineExercise, UpdateRoutineExerciseDto } from '../../models/routine-exercise.model';
 import { GUEST } from './guest';
-import { newLocalId } from './local-db';
+import { newLocalId, trashKey } from './local-db';
 import { page } from './local-store';
 import { SyncService } from './sync.service';
 import { lang, t } from '../i18n/i18n';
@@ -167,11 +167,14 @@ export class GuestStore {
     return { status: 200, data: next };
   }
 
-  /** Like the API: its exercises go too; sessions that followed it stay, without the routine. */
+  /** Like the API: its exercises go too; sessions that followed it stay, without the routine. All of it waits in the trash. */
   async deleteRoutine(id: number): Promise<ApiResponse<void>> {
     const db = await this.sync.local();
-    await this.routine(id);
-    await db.transaction('rw', db.routines, db.moves, db.sessions, async () => {
+    const { data: routine } = await this.routine(id);
+    await db.transaction('rw', db.routines, db.moves, db.sessions, db.trash, async () => {
+      const moves = await db.moves.where('routineId').equals(id).toArray();
+      const sessionIds = (await db.sessions.filter((s) => s.routineId === id).toArray()).map((s) => s.clientId);
+      await db.trash.put({ key: trashKey('routine', id), kind: 'routine', deletedAt: new Date().toISOString(), routine, moves, sessionIds });
       await db.moves.where('routineId').equals(id).delete();
       await db.routines.delete(id);
       await db.sessions.filter((s) => s.routineId === id).modify({ routineId: null });

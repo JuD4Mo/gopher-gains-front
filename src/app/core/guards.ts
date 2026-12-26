@@ -19,6 +19,12 @@ export const guestGuard: CanActivateFn = () => {
 /** Nothing to sign in to: back to the door. */
 export const accountsGuard: CanActivateFn = () => inject(AuthService).accounts || inject(Router).createUrlTree(['/']);
 
+/** Only without an account: its trash is on the device. */
+export const trashGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.guest() || inject(Router).createUrlTree([auth.home()]);
+};
+
 /** The API enforces this too; here it only avoids showing a page that cannot work. */
 export const adminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);

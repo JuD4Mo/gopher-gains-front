@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type { ApiResponse } from '../../models/api-response.model';
 import type { CreateExerciseSetDto, ExerciseSet, UpdateExerciseSetDto } from '../../models/exercise-set.model';
 import type { CreateWorkoutSessionDto, UpdateWorkoutSessionDto, WorkoutSession } from '../../models/session.model';
-import { newLocalId, type LocalDb, type LocalSession, type LocalSet } from './local-db';
+import { newLocalId, trashKey, type LocalDb, type LocalSession, type LocalSet } from './local-db';
 import { SyncService } from './sync.service';
 import { t } from '../i18n/i18n';
 
@@ -104,10 +104,15 @@ export class LocalStore {
     return { status: 200, data: this.session(next) };
   }
 
+  /** Without an account it goes to the trash. */
   async deleteSession(id: number): Promise<ApiResponse<void>> {
     const db = await this.sync.local();
     const s = await this.findSession(db, id);
-    await db.transaction('rw', db.sessions, db.sets, db.deletes, async () => {
+    await db.transaction('rw', db.sessions, db.sets, db.deletes, db.trash, async () => {
+      if (this.sync.isGuest) {
+        const sets = await db.sets.where('sessionClientId').equals(s.clientId).toArray();
+        await db.trash.put({ key: trashKey('session', s.clientId), kind: 'session', deletedAt: new Date().toISOString(), session: s, sets });
+      }
       await db.sets.where('sessionClientId').equals(s.clientId).delete();
       await db.sessions.delete(s.clientId);
       await db.deletes.put({ clientId: s.clientId, kind: 'session' });

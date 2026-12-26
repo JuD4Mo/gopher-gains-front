@@ -17,7 +17,8 @@ import { SessionDetailPage } from './features/sessions/session-detail.page';
 import { AssignmentPage } from './features/assignments/assignment.page';
 import { AccountPage } from './features/account/account.page';
 import { ProgressPage } from './features/progress/progress.page';
-import { accountsGuard, adminGuard, authGuard, guestGuard } from './core/guards';
+import { TrashPage } from './features/trash/trash.page';
+import { accountsGuard, adminGuard, authGuard, guestGuard, trashGuard } from './core/guards';
 
 export const routes: Routes = [
   { canActivate: [guestGuard], path: '',      component: LandingPage, title: 'Gopher Gains' },
@@ -43,6 +44,7 @@ export const routes: Routes = [
       { path: 'sessions/new',     component: SessionFormPage,     title: 'New Session' },
       { path: 'sessions/:id',     component: SessionDetailPage,   title: 'Session Detail' },
       { path: 'account',          component: AccountPage,         title: 'Account' },
+      { canActivate: [trashGuard], path: 'trash', component: TrashPage, title: 'Trash' },
       { path: 'progress',         component: ProgressPage,        title: 'Progress' },
       { canActivate: [adminGuard], path: 'assignments',      component: AssignmentPage,      title: 'Assignments' },
     ],
